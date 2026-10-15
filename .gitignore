@@ -1,0 +1,11 @@
+# ML 
+ml/data/ 
+ml/modelos_entrenados/ 
+*.parquet 
+*.csv 
+*.xlsx 
+*.pt 
+*.h5 
+*.pkl 
+.venv/ 
+__pycache__/
