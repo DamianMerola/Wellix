@@ -1,11 +1,30 @@
-# ML 
-ml/data/ 
-ml/modelos_entrenados/ 
-*.parquet 
-*.csv 
-*.xlsx 
-*.pt 
-*.h5 
-*.pkl 
-.venv/ 
+# ML
+ml/data/
+ml/modelos_entrenados/
+*.parquet
+*.csv
+*.xlsx
+*.pt
+*.h5
+*.pkl
+
+# Python
 __pycache__/
+*.pyc
+.venv/
+
+# Credenciales y variables de entorno
+.env
+*.env
+
+# React
+node_modules/
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# Archivos personales
+wellix_dev_log.md
