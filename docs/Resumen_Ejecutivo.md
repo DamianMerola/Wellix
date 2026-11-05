@@ -2,6 +2,8 @@
 
 Fecha: 05/11/2026 (actualizado; versión anterior 04/11/2026)
 
+> **Actualización 05/11 (tarde):** Node.js quedó instalado; el frontend compila y se probó en el navegador contra la BD de desarrollo (Variables, Reglas y, dentro del detalle de cada regla, alta/edición/baja de Condiciones y Acciones). Las secciones de abajo que dicen que el frontend no pudo ejecutarse o que falta Node quedaron desactualizadas.
+
 > **Actualización 05/11:** la baja individual de condiciones y acciones quedó incorporada al código (`desactivar`/`reactivar` por ítem, filtro `incluir_inactivas`) y la migración 002 está aplicada en Wellix_dv (verificado). Los endpoints no se ejercitaron aún contra un servidor en vivo: solo se verificó que cargan y que los listados funcionan; la prueba de escritura fue manual en SQL Server Management Studio.
 
 ## Qué es

@@ -47,7 +47,6 @@ Hoy las 19 reglas están en `BORRADOR`, por lo que el chequeo nunca bloquea toda
 ## Estado y pendientes
 
 - Backend probado: listado, detalle, alta (V45), duplicado 409, validaciones 422, PUT, desactivar, reactivar, CORS. El registro de prueba fue eliminado.
-- Pendiente: Reglas, Condiciones y Acciones siguen vacíos (routers sin implementar).
-- Pendiente: armar el proyecto React (Vite, `package.json`, `App.jsx`, routing) y probar la pantalla.
+- Frontend React (Vite) armado, compilado y probado en el navegador; Reglas, Condiciones y Acciones ya implementados (ver sus docs).
 - Pendiente: confirmar AIB y el estado "activa" de reglas.
 - Pendiente: tests automáticos y editar campos no cubiertos (`valor_maximo`, `valor_minimo`, `frecuencia`, etc.).

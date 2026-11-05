@@ -1,6 +1,6 @@
 # ABM de Reglas
 
-Registro de implementación del ABM sobre `dbo.regla` (solo Reglas; Condiciones, Acciones y frontend quedan pendientes).
+Registro de implementación del ABM sobre `dbo.regla` (Reglas; Condiciones y Acciones están en `ABM_Condiciones_Acciones.md`). Frontend en `frontend/src/pages/Reglas.jsx` y `DetalleRegla.jsx` (alta, edición y baja/reactivación de condiciones y acciones dentro del detalle de cada regla; probado manualmente en el navegador).
 
 ## Decisiones
 
@@ -43,5 +43,4 @@ Probado contra la BD real: listado, filtros, detalle, 404, alta (R20), duplicado
 - `id_version_regla` (hash de contenido) no se calcula ni actualiza al crear/editar; falta definir qué abarca el hash (¿incluye condiciones/acciones?) y la relación con `regla_snapshot`.
 - Activar una regla no valida que tenga condiciones/acciones (a definir cuando se haga el ABM de Condiciones y Acciones).
 - ¿Permitir editar reglas `ACTIVA`? Hoy se permite.
-- Condiciones (`condicion_regla`), Acciones (`accion_regla`) y frontend de Reglas.
 - Tests automáticos (falta `httpx2` para `TestClient`).
