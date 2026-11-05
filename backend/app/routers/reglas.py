@@ -117,7 +117,7 @@ def crear_regla(datos: ReglaCreate):
     with engine.begin() as connection:
         nuevo_id = _siguiente_id(connection)
         valores = datos.model_dump()
-        valores["codigo_regla"] = valores["codigo_regla"] or nuevo_id
+        valores["codigo_regla"] = nuevo_id
         _validar_unicos(
             connection, valores["codigo_regla"], datos.nombre, datos.sistema
         )
@@ -142,7 +142,7 @@ def modificar_regla(id_regla: str, datos: ReglaUpdate):
     with engine.begin() as connection:
         actual = _obtener(connection, id_regla, bloquear=True)
         valores = datos.model_dump()
-        valores["codigo_regla"] = valores["codigo_regla"] or actual.codigo_regla
+        valores["codigo_regla"] = actual.codigo_regla
         _validar_unicos(
             connection, valores["codigo_regla"], datos.nombre, datos.sistema,
             id_regla,

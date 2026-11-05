@@ -78,6 +78,16 @@ def test_regla_alta_y_estados(client, regla):
     assert client.post(f"/reglas/{regla}/reactivar").json()["estado"] == "BORRADOR"
 
 
+def test_regla_id_y_codigo_automaticos(client):
+    r = client.post("/reglas", json={**REGLA, "codigo_regla": "CUALQUIERA"})
+    assert r.status_code == 201, r.text
+    regla = r.json()
+    assert regla["codigo_regla"] == regla["id_regla"]
+
+    r = client.put(f"/reglas/{regla['id_regla']}", json={**REGLA, "codigo_regla": "OTRO"})
+    assert r.json()["codigo_regla"] == regla["id_regla"]
+
+
 def test_regla_validaciones(client, regla):
     assert client.post("/reglas", json={**REGLA, "nombre": ""}).status_code == 422
     assert client.post("/reglas", json={**REGLA, "tipo_regla": "X"}).status_code == 422

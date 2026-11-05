@@ -144,7 +144,7 @@ export default function Reglas() {
       {form && (
         <form onSubmit={guardar} style={{ margin: "16px 0" }}>
           <h2>{editandoId ? `Editar ${editandoId}` : "Nueva regla"}</h2>
-          {texto("codigo_regla", "Código (opcional)")}
+          {editandoId && texto("codigo_regla", "Código", { readOnly: true })}
           {texto("nombre", "Nombre", { required: true, size: 60 })}
           {select("sistema", "Sistema", SISTEMAS)}
           {texto("categoria", "Categoría", { required: true })}
