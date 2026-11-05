@@ -40,6 +40,6 @@ Lectura contra la BD real y escrituras dentro de una transacción revertida (alt
 
 - Que activar una regla exija al menos una condición y una acción (y que cuenten solo las activas).
 - Consistencia de `operador_logico` entre condiciones de una misma regla.
-- Tests automáticos.
+- Tests automáticos en `backend/tests`.
 
 Frontend: implementado en `frontend/src/pages/DetalleRegla.jsx` (se abre con "Ver detalle" en Reglas). Permite alta, edición, desactivar y reactivar; con la regla ACTIVA los botones quedan deshabilitados. Probado manualmente en el navegador.

@@ -40,7 +40,7 @@ Probado contra la BD real: listado, filtros, detalle, 404, alta (R20), duplicado
 
 ## Pendientes
 
-- `id_version_regla` (hash de contenido) no se calcula ni actualiza al crear/editar; falta definir qué abarca el hash (¿incluye condiciones/acciones?) y la relación con `regla_snapshot`.
+- `id_version_regla` (hash de contenido) no se calcula ni actualiza al crear/editar; ver `docs/Pendiente_id_version_regla.md` (qué consultar del script original).
 - Activar una regla no valida que tenga condiciones/acciones (a definir cuando se haga el ABM de Condiciones y Acciones).
 - ¿Permitir editar reglas `ACTIVA`? Hoy se permite.
-- Tests automáticos (falta `httpx2` para `TestClient`).
+- Tests automáticos: ver `backend/tests` (se ejecutan con `python -m pytest backend/tests` desde la raíz; requieren `pytest` y `httpx2`).
