@@ -1,12 +1,13 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
 
-# Cargar configuración local
-load_dotenv("backend/.env")
+# Cargar configuración local (siempre backend/.env, sin importar desde dónde se ejecute)
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 DB_SERVER = os.getenv("DB_SERVER")
