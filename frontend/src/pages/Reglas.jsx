@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { api } from "../api.js";
+import DetalleRegla from "./DetalleRegla.jsx";
 
 const SISTEMAS = ["PCP", "BES", "AIB", "TODOS"];
 const TIPOS = ["Simple", "Compuesta"];
@@ -22,83 +23,6 @@ const ACCIONES_ESTADO = {
   ACTIVA: [["desactivar", "Desactivar"]],
   INACTIVA: [["reactivar", "Reactivar"]],
 };
-
-function Detalle({ id }) {
-  const [condiciones, setCondiciones] = useState([]);
-  const [acciones, setAcciones] = useState([]);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    Promise.all([
-      api(`/reglas/${id}/condiciones`),
-      api(`/reglas/${id}/acciones`),
-    ])
-      .then(([c, a]) => {
-        setCondiciones(c);
-        setAcciones(a);
-      })
-      .catch((e) => setError(e.message));
-  }, [id]);
-
-  if (error) return <p className="error">{error}</p>;
-
-  return (
-    <div>
-      <h3>Condiciones</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Orden</th>
-            <th>Variable</th>
-            <th>Tipo</th>
-            <th>Dirección</th>
-            <th>Operador</th>
-            <th>Ventana (min)</th>
-            <th>Tipo ventana</th>
-            <th>Umbral</th>
-          </tr>
-        </thead>
-        <tbody>
-          {condiciones.map((c) => (
-            <tr key={c.id_cond}>
-              <td>{c.orden}</td>
-              <td>{c.id_variable}</td>
-              <td>{c.tipo_condicion}</td>
-              <td>{c.direccion}</td>
-              <td>{c.operador}</td>
-              <td>{c.ventana_min}</td>
-              <td>{c.tipo_ventana}</td>
-              <td>{c.valor_umbral}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <h3>Acciones</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Tipo</th>
-            <th>Severidad</th>
-            <th>Canal</th>
-            <th>Destinatario</th>
-          </tr>
-        </thead>
-        <tbody>
-          {acciones.map((a) => (
-            <tr key={a.id_accion}>
-              <td>{a.id_accion}</td>
-              <td>{a.tipo_accion}</td>
-              <td>{a.severidad}</td>
-              <td>{a.canal_notificacion}</td>
-              <td>{a.destinatario}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 export default function Reglas() {
   const [reglas, setReglas] = useState([]);
@@ -250,7 +174,8 @@ export default function Reglas() {
         </thead>
         <tbody>
           {reglas.map((r) => (
-            <tr key={r.id_regla} style={{ opacity: r.estado === "INACTIVA" ? 0.5 : 1 }}>
+            <Fragment key={r.id_regla}>
+            <tr style={{ opacity: r.estado === "INACTIVA" ? 0.5 : 1 }}>
               <td>{r.id_regla}</td>
               <td>{r.nombre}</td>
               <td>{r.sistema}</td>
@@ -273,11 +198,17 @@ export default function Reglas() {
                 ))}
               </td>
             </tr>
+            {detalleId === r.id_regla && (
+              <tr>
+                <td colSpan={7}>
+                  <DetalleRegla id={r.id_regla} estado={r.estado} />
+                </td>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </table>
-
-      {detalleId && <Detalle key={detalleId} id={detalleId} />}
     </div>
   );
 }
