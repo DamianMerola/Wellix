@@ -15,3 +15,4 @@ Registro de decisiones y su motivo. Agregar al final, con fecha.
 - **Tests contra la base de desarrollo con rollback**, en lugar de una base aparte. Motivo: las consultas usan sintaxis de SQL Server (`UPDLOCK`, `TOP`), que no corre en SQLite.
 - **Configuración por ambiente** por variables (`CORS_ORIGINS`, `VITE_API_URL`, `backend/.env`); el `.env` real no se versiona.
 - **Los catálogos globales de condiciones y acciones no existen:** cada condición y acción pertenece a una regla, y se administran desde el detalle de la regla.
+- **Auditoría en tabla `dbo.auditoria`** (script `docs/sql/001_auditoria.sql`): un registro por alta, edición, baja, activación y reactivación, con usuario, fecha y JSON antes/después, en la misma transacción del cambio. Hasta que haya login el usuario sale del header `X-Usuario` (`anonimo` si falta); es provisorio y falsificable.

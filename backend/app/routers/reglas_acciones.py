@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 
+from backend.app.auditoria import registrar, usuario_actual
 from backend.app.database import engine
 from backend.app.schemas.condiciones_acciones import (
     AccionCreate,
@@ -80,7 +81,9 @@ def obtener_accion(id_regla: str, id_accion: str):
 
 
 @router.post("", response_model=AccionOut, status_code=status.HTTP_201_CREATED)
-def crear_accion(id_regla: str, datos: AccionCreate):
+def crear_accion(
+    id_regla: str, datos: AccionCreate, usuario: str = Depends(usuario_actual)
+):
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
         nuevo_id = _siguiente_id(connection)
@@ -95,10 +98,13 @@ def crear_accion(id_regla: str, datos: AccionCreate):
             """),
             {"id_accion": nuevo_id, "id_regla": id_regla, **datos.model_dump()},
         )
-        return dict(_obtener(connection, id_regla, nuevo_id)._mapping)
+        nueva = _obtener(connection, id_regla, nuevo_id)
+        registrar(connection, usuario, "accion", nuevo_id, "crear",
+                  despues=nueva, id_regla=id_regla)
+        return dict(nueva._mapping)
 
 
-def _cambiar_activo(id_regla, id_accion, activo):
+def _cambiar_activo(id_regla, id_accion, activo, usuario):
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
         actual = _obtener(connection, id_regla, id_accion)
@@ -112,24 +118,35 @@ def _cambiar_activo(id_regla, id_accion, activo):
             """),
             {"activo": 1 if activo else 0, "id_regla": id_regla, "id_accion": id_accion},
         )
-        return dict(_obtener(connection, id_regla, id_accion)._mapping)
+        despues = _obtener(connection, id_regla, id_accion)
+        registrar(connection, usuario, "accion", id_accion,
+                  "reactivar" if activo else "desactivar",
+                  antes=actual, despues=despues, id_regla=id_regla)
+        return dict(despues._mapping)
 
 
 @router.post("/{id_accion}/desactivar", response_model=AccionOut)
-def desactivar_accion(id_regla: str, id_accion: str):
-    return _cambiar_activo(id_regla, id_accion, False)
+def desactivar_accion(
+    id_regla: str, id_accion: str, usuario: str = Depends(usuario_actual)
+):
+    return _cambiar_activo(id_regla, id_accion, False, usuario)
 
 
 @router.post("/{id_accion}/reactivar", response_model=AccionOut)
-def reactivar_accion(id_regla: str, id_accion: str):
-    return _cambiar_activo(id_regla, id_accion, True)
+def reactivar_accion(
+    id_regla: str, id_accion: str, usuario: str = Depends(usuario_actual)
+):
+    return _cambiar_activo(id_regla, id_accion, True, usuario)
 
 
 @router.put("/{id_accion}", response_model=AccionOut)
-def modificar_accion(id_regla: str, id_accion: str, datos: AccionUpdate):
+def modificar_accion(
+    id_regla: str, id_accion: str, datos: AccionUpdate,
+    usuario: str = Depends(usuario_actual),
+):
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
-        _obtener(connection, id_regla, id_accion)
+        antes = _obtener(connection, id_regla, id_accion)
         connection.execute(
             text("""
                 UPDATE dbo.accion_regla
@@ -140,4 +157,7 @@ def modificar_accion(id_regla: str, id_accion: str, datos: AccionUpdate):
             """),
             {"id_accion": id_accion, "id_regla": id_regla, **datos.model_dump()},
         )
-        return dict(_obtener(connection, id_regla, id_accion)._mapping)
+        despues = _obtener(connection, id_regla, id_accion)
+        registrar(connection, usuario, "accion", id_accion, "modificar",
+                  antes=antes, despues=despues, id_regla=id_regla)
+        return dict(despues._mapping)

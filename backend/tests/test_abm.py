@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 
 VARIABLE = {
     "sistema": "PCP",
@@ -151,3 +151,41 @@ def test_regla_activa_bloquea_condiciones_y_acciones(client, regla):
 def test_regla_inexistente(client):
     assert client.get("/reglas/NOEXISTE/condiciones").status_code == 404
     assert client.post("/reglas/NOEXISTE/acciones", json=ACCION).status_code == 404
+
+
+def _auditoria(client, entidad, id_entidad):
+    return client.conexion.exec_driver_sql(
+        "SELECT usuario, accion, antes, despues, id_regla FROM dbo.auditoria "
+        "WHERE entidad = ? AND id_entidad = ? ORDER BY id_auditoria",
+        (entidad, str(id_entidad)),
+    ).all()
+
+
+def test_auditoria_registra_usuario_y_cambios(client):
+    h = {"X-Usuario": "maria"}
+    id_regla = client.post("/reglas", json=REGLA, headers=h).json()["id_regla"]
+    client.put(f"/reglas/{id_regla}", json={**REGLA, "nombre": "Otro nombre"}, headers=h)
+    client.post(f"/reglas/{id_regla}/activar")
+    filas = _auditoria(client, "regla", id_regla)
+    assert [f.accion for f in filas] == ["crear", "modificar", "activar"]
+    assert [f.usuario for f in filas] == ["maria", "maria", "anonimo"]
+    assert filas[0].antes is None and "Regla de prueba" in filas[0].despues
+    assert "Otro nombre" in filas[1].despues and "Regla de prueba" in filas[1].antes
+    assert all(f.id_regla == id_regla for f in filas)
+
+
+def test_auditoria_condicion_y_accion(client, regla):
+    id_regla = regla
+    h = {"X-Usuario": "pedro"}
+    id_cond = client.post(f"/reglas/{id_regla}/condiciones", json=CONDICION, headers=h).json()["id_cond"]
+    client.post(f"/reglas/{id_regla}/condiciones/{id_cond}/desactivar", headers=h)
+    id_acc = client.post(f"/reglas/{id_regla}/acciones", json=ACCION, headers=h).json()["id_accion"]
+    assert [f.accion for f in _auditoria(client, "condicion", id_cond)] == ["crear", "desactivar"]
+    assert [f.accion for f in _auditoria(client, "accion", id_acc)] == ["crear"]
+
+
+def test_auditoria_variable(client):
+    id_var = client.post("/variables", json=VARIABLE, headers={"X-Usuario": "ana"}).json()["id_variable"]
+    client.post(f"/variables/{id_var}/desactivar")
+    filas = _auditoria(client, "variable", id_var)
+    assert [(f.accion, f.usuario) for f in filas] == [("crear", "ana"), ("desactivar", "anonimo")]
