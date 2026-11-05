@@ -33,7 +33,11 @@ Versión inicial del proyecto. ABM de Variables, Reglas, Condiciones y Acciones 
 
 ## Cómo ejecutarlo
 
-Requisitos: Python con el entorno `.venv`, Node.js, y `backend/.env` con la conexión a SQL Server (no se versiona).
+Requisitos: Python con el entorno `.venv`, Node.js, y `backend/.env` con la conexión a SQL Server (no se versiona; usar `backend/.env.example` como plantilla).
+
+Configuración por ambiente:
+- Backend: `CORS_ORIGINS` en `backend/.env` (orígenes del frontend permitidos, separados por coma). Por defecto solo `localhost`.
+- Frontend: `VITE_API_URL` al compilar (`frontend/.env.example`). Por defecto `http://localhost:8000`.
 
 Backend (desde la raíz del repo):
 
