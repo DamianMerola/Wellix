@@ -29,4 +29,31 @@ frontend/
 
 ## Estado
 
-Versión inicial del proyecto.
+Versión inicial del proyecto. ABM de Variables, Reglas, Condiciones y Acciones funcionando (ver `docs/`).
+
+## Cómo ejecutarlo
+
+Requisitos: Python con el entorno `.venv`, Node.js, y `backend/.env` con la conexión a SQL Server (no se versiona).
+
+Backend (desde la raíz del repo):
+
+```
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000 --reload
+```
+
+Frontend (desde `frontend/`; la primera vez correr `npm install`):
+
+```
+npm run dev
+```
+
+- ABM: http://localhost:5173
+- Documentación de la API: http://localhost:8000/docs
+
+## Tests
+
+Desde la raíz del repo (requiere `pytest` y `httpx2`). Escriben en la BD configurada pero revierten todo al final:
+
+```
+.\.venv\Scripts\python.exe -m pytest backend/tests
+```
