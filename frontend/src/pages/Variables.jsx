@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  `${window.location.protocol}//${window.location.hostname}:8000`;
 
 const SISTEMAS = ["PCP", "BES", "AIB"];
 const VACIO = {
@@ -122,8 +124,13 @@ export default function Variables() {
       {error && <p style={{ color: "crimson" }}>{error}</p>}
 
       {form && (
-        <form onSubmit={guardar} style={{ margin: "16px 0" }}>
-          <h2>{editandoId ? `Editar ${editandoId}` : "Nueva variable"}</h2>
+        <div className="modal-fondo" role="presentation">
+          <form
+            className="modal"
+            onSubmit={guardar}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>{editandoId ? `Editar ${editandoId}` : "Nueva variable"}</h2>
           <label style={{ display: "block", marginBottom: 8 }}>
             Sistema{" "}
             <select
@@ -147,14 +154,15 @@ export default function Variables() {
             </select>
           </label>
           {campo("nombre_variable", "Nombre", { required: true })}
-          {campo("unidad", "Unidad")}
+          {campo("unidad", "Unidad", { required: true })}
           {campo("tipo_dato", "Tipo de dato", { required: true })}
           {campo("fuente", "Fuente", { required: true })}
           <button type="submit">Guardar</button>{" "}
           <button type="button" onClick={() => setForm(null)}>
             Cancelar
           </button>
-        </form>
+          </form>
+        </div>
       )}
 
       <table>
