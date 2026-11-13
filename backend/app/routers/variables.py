@@ -21,13 +21,16 @@ ESTADO_REGLA_ACTIVA = "ACTIVA"
 
 COLUMNAS = """
     id_variable, sistema, prioridad, nombre_variable,
-    unidad, tipo_dato, fuente, activo
+    unidad, tipo_dato, fuente, valor_maximo, valor_minimo, frecuencia,
+    agrupacion, detalle, disponible, disponibilidad, activo
 """
 
 
 def _fila_a_dict(row):
     d = dict(row._mapping)
     d["activo"] = bool(d["activo"])
+    if d["disponible"] is not None:
+        d["disponible"] = bool(d["disponible"])
     return d
 
 
@@ -115,10 +118,14 @@ def crear_variable(datos: VariableCreate, usuario: str = Depends(usuario_actual)
             text("""
                 INSERT INTO dbo.variable
                     (id_variable, sistema, prioridad, nombre_variable,
-                     unidad, tipo_dato, fuente, activo)
+                     unidad, tipo_dato, fuente, valor_maximo, valor_minimo,
+                     frecuencia, agrupacion, detalle, disponible,
+                     disponibilidad, activo)
                 VALUES
                     (:id, :sistema, :prioridad, :nombre_variable,
-                     :unidad, :tipo_dato, :fuente, 1)
+                     :unidad, :tipo_dato, :fuente, :valor_maximo,
+                     :valor_minimo, :frecuencia, :agrupacion, :detalle,
+                     :disponible, :disponibilidad, 1)
             """),
             {"id": nuevo_id, **datos.model_dump()},
         )
@@ -144,7 +151,14 @@ def modificar_variable(
                     nombre_variable = :nombre_variable,
                     unidad = :unidad,
                     tipo_dato = :tipo_dato,
-                    fuente = :fuente
+                    fuente = :fuente,
+                    valor_maximo = :valor_maximo,
+                    valor_minimo = :valor_minimo,
+                    frecuencia = :frecuencia,
+                    agrupacion = :agrupacion,
+                    detalle = :detalle,
+                    disponible = :disponible,
+                    disponibilidad = :disponibilidad
                 WHERE id_variable = :id
             """),
             {"id": id_variable, **datos.model_dump()},

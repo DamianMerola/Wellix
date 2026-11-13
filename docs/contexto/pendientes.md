@@ -12,11 +12,7 @@ Lista viva, en el orden sugerido. Actualizar al avanzar.
 
 ## Del ABM
 
-- Orden de condiciones automÃ¡tico al crear (hoy se sugiere pero se puede cambiar).
-- Editar campos de variables hoy no cubiertos: `valor_maximo`, `valor_minimo`, `frecuencia`, `agrupacion`, `detalle`, `disponible`, `disponibilidad`.
 - Validar con Damian si los campos de Variables deben ser obligatorios también en la base existente y en todos los ambientes.
-- Que activar una regla exija al menos una condiciÃ³n y una acciÃ³n activas.
-- Consistencia de `operador_logico` entre condiciones de una misma regla.
 - Definir si se puede editar una regla ACTIVA.
 - Aviso ante ediciÃ³n concurrente de la misma regla.
 

@@ -7,6 +7,13 @@ VARIABLE = {
     "unidad": "bar",
     "tipo_dato": "float",
     "fuente": "test",
+    "valor_maximo": 100,
+    "valor_minimo": 0,
+    "frecuencia": "5 min",
+    "agrupacion": "Pruebas",
+    "detalle": "Variable de prueba",
+    "disponible": True,
+    "disponibilidad": "Siempre",
 }
 
 REGLA = {
@@ -72,6 +79,16 @@ def test_regla_alta_y_estados(client, regla):
     r = client.get(f"/reglas/{regla}")
     assert r.json()["estado"] == "BORRADOR"
 
+    respuesta = client.post(f"/reglas/{regla}/activar")
+    assert respuesta.status_code == 409
+    assert "condición activa y una acción activa" in respuesta.json()["detail"]
+
+    client.post(f"/reglas/{regla}/condiciones", json=CONDICION)
+    respuesta = client.post(f"/reglas/{regla}/activar")
+    assert respuesta.status_code == 409
+    assert "acción activa" in respuesta.json()["detail"]
+
+    client.post(f"/reglas/{regla}/acciones", json=ACCION)
     assert client.post(f"/reglas/{regla}/activar").json()["estado"] == "ACTIVA"
     assert client.post(f"/reglas/{regla}/activar").status_code == 409
     assert client.post(f"/reglas/{regla}/desactivar").json()["estado"] == "INACTIVA"
@@ -100,11 +117,13 @@ def test_condicion_alta_orden_y_validaciones(client, regla):
     r = client.post(base, json=CONDICION)
     assert r.status_code == 201, r.text
     assert r.json()["nombre_variable"] == "Todas las variables"
+    assert r.json()["orden"] == 1
 
-    assert client.post(base, json=CONDICION).status_code == 409
+    segunda = client.post(base, json={**CONDICION, "orden": 99})
+    assert segunda.status_code == 201
+    assert segunda.json()["orden"] == 2
     assert client.post(base, json={**CONDICION, "orden": 2, "id_variable": "NOEXISTE"}).status_code == 422
     assert client.post(base, json={**CONDICION, "orden": 2, "operador": "!="}).status_code == 422
-    assert client.post(base, json={**CONDICION, "orden": 0}).status_code == 422
 
 
 def test_condicion_editar_y_baja(client, regla):
@@ -138,7 +157,8 @@ def test_accion_alta_edicion_y_baja(client, regla):
 
 def test_regla_activa_bloquea_condiciones_y_acciones(client, regla):
     cond = client.post(f"/reglas/{regla}/condiciones", json=CONDICION).json()["id_cond"]
-    client.post(f"/reglas/{regla}/activar")
+    client.post(f"/reglas/{regla}/acciones", json=ACCION)
+    assert client.post(f"/reglas/{regla}/activar").status_code == 200
 
     assert client.post(f"/reglas/{regla}/condiciones", json={**CONDICION, "orden": 2}).status_code == 409
     assert client.put(f"/reglas/{regla}/condiciones/{cond}", json=CONDICION).status_code == 409
@@ -165,7 +185,9 @@ def test_auditoria_registra_usuario_y_cambios(client):
     h = {"X-Usuario": "maria"}
     id_regla = client.post("/reglas", json=REGLA, headers=h).json()["id_regla"]
     client.put(f"/reglas/{id_regla}", json={**REGLA, "nombre": "Otro nombre"}, headers=h)
-    client.post(f"/reglas/{id_regla}/activar")
+    client.post(f"/reglas/{id_regla}/condiciones", json=CONDICION, headers=h)
+    client.post(f"/reglas/{id_regla}/acciones", json=ACCION, headers=h)
+    assert client.post(f"/reglas/{id_regla}/activar").status_code == 200
     filas = _auditoria(client, "regla", id_regla)
     assert [f.accion for f in filas] == ["crear", "modificar", "activar"]
     assert [f.usuario for f in filas] == ["maria", "maria", "anonimo"]

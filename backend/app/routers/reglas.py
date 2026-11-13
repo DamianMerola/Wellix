@@ -73,6 +73,36 @@ def _siguiente_id(connection):
     return f"R{(maximo or 0) + 1:02d}"
 
 
+def _validar_contenido_para_activar(connection, id_regla):
+    cantidad_condiciones = connection.execute(
+        text("""
+            SELECT COUNT(*)
+            FROM dbo.condicion_regla
+            WHERE id_regla = :id_regla AND activo = 1
+        """),
+        {"id_regla": id_regla},
+    ).scalar()
+    cantidad_acciones = connection.execute(
+        text("""
+            SELECT COUNT(*)
+            FROM dbo.accion_regla
+            WHERE id_regla = :id_regla AND activo = 1
+        """),
+        {"id_regla": id_regla},
+    ).scalar()
+    faltantes = []
+    if not cantidad_condiciones:
+        faltantes.append("una condición activa")
+    if not cantidad_acciones:
+        faltantes.append("una acción activa")
+    if faltantes:
+        raise HTTPException(
+            409,
+            f"No se puede activar la regla {id_regla}: debe tener "
+            + " y ".join(faltantes) + ".",
+        )
+
+
 def _cambiar_estado(id_regla, permitidos, nuevo, accion, usuario):
     with engine.begin() as connection:
         row = _obtener(connection, id_regla, bloquear=True)
@@ -82,6 +112,8 @@ def _cambiar_estado(id_regla, permitidos, nuevo, accion, usuario):
                 f"No se puede {accion} la regla {id_regla} en estado "
                 f"{row.estado}. Estados validos: {', '.join(sorted(permitidos))}.",
             )
+        if nuevo == "ACTIVA":
+            _validar_contenido_para_activar(connection, id_regla)
         connection.execute(
             text("UPDATE dbo.regla SET estado = :estado WHERE id_regla = :id"),
             {"estado": nuevo, "id": id_regla},

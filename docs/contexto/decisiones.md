@@ -15,4 +15,8 @@ Registro de decisiones y su motivo. Agregar al final, con fecha.
 - **Tests contra la base de desarrollo con rollback**, en lugar de una base aparte. Motivo: las consultas usan sintaxis de SQL Server (`UPDLOCK`, `TOP`), que no corre en SQLite.
 - **Configuración por ambiente** por variables (`CORS_ORIGINS`, `VITE_API_URL`, `backend/.env`); el `.env` real no se versiona.
 - **Los catálogos globales de condiciones y acciones no existen:** cada condición y acción pertenece a una regla, y se administran desde el detalle de la regla.
+- **Orden automático de condiciones.** Al crear una condición, el backend asigna el siguiente orden activo de la regla. El usuario no lo elige; al editar, el orden existente se conserva.
+- **Activación de reglas.** Una regla solo puede pasar a ACTIVA si tiene al menos una condición activa y una acción activa.
+- **Operadores lógicos combinables.** Una regla puede combinar condiciones con `Y` y `O`. Los valores definidos en el Excel `Motor_Reglas` son la referencia funcional; el ABM no impone un único operador para toda la regla.
+- **Campos completos de Variables.** El alta y la edición exigen también `valor_maximo`, `valor_minimo`, `frecuencia`, `agrupacion`, `detalle`, `disponible` y `disponibilidad`. Los registros históricos que tengan esos campos nulos se siguen pudiendo consultar y deben completarse al editar.
 - **Auditoría en tabla `dbo.auditoria`** (script `docs/sql/001_auditoria.sql`): un registro por alta, edición, baja, activación y reactivación, con usuario, fecha y JSON antes/después, en la misma transacción del cambio. Hasta que haya login el usuario sale del header `X-Usuario` (`anonimo` si falta); es provisorio y falsificable.

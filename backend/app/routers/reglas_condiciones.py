@@ -86,6 +86,17 @@ def _validar_orden(connection, id_regla, orden, excluir_cond=None):
         )
 
 
+def _siguiente_orden(connection, id_regla):
+    return connection.execute(
+        text("""
+            SELECT ISNULL(MAX(orden), 0) + 1
+            FROM dbo.condicion_regla WITH (UPDLOCK, HOLDLOCK)
+            WHERE id_regla = :regla AND activo = 1
+        """),
+        {"regla": id_regla},
+    ).scalar()
+
+
 def _preparar(connection, datos):
     valores = datos.model_dump()
     nombre = _validar_variable(connection, datos.id_variable, "id_variable")
@@ -122,7 +133,7 @@ def crear_condicion(
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
         valores = _preparar(connection, datos)
-        _validar_orden(connection, id_regla, datos.orden)
+        nuevo_orden = _siguiente_orden(connection, id_regla)
         nuevo_id = connection.execute(
             text("SELECT ISNULL(MAX(id_cond), 0) + 1 FROM dbo.condicion_regla WITH (UPDLOCK, HOLDLOCK)")
         ).scalar()
@@ -141,7 +152,12 @@ def crear_condicion(
                      :pct_setpoint, :pct_tolerancia, :id_variable_setpoint,
                      :ventana_referencia_min, :ventana_texto)
             """),
-            {"id_cond": nuevo_id, "id_regla": id_regla, **valores},
+            {
+                "id_cond": nuevo_id,
+                "id_regla": id_regla,
+                "orden": nuevo_orden,
+                **valores,
+            },
         )
         nueva = _obtener(connection, id_regla, nuevo_id)
         registrar(connection, usuario, "condicion", nuevo_id, "crear",
@@ -198,11 +214,10 @@ def modificar_condicion(
         _regla_editable(connection, id_regla, True)
         antes = _obtener(connection, id_regla, id_cond)
         valores = _preparar(connection, datos)
-        _validar_orden(connection, id_regla, datos.orden, id_cond)
         connection.execute(
             text("""
                 UPDATE dbo.condicion_regla
-                SET orden = :orden, id_variable = :id_variable,
+                SET id_variable = :id_variable,
                     nombre_variable = :nombre_variable,
                     tipo_condicion = :tipo_condicion, direccion = :direccion,
                     operador = :operador, ventana_min = :ventana_min,

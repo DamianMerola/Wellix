@@ -142,22 +142,28 @@ export default function Reglas() {
       {error && <p className="error">{error}</p>}
 
       {form && (
-        <form onSubmit={guardar} style={{ margin: "16px 0" }}>
-          <h2>{editandoId ? `Editar ${editandoId}` : "Nueva regla"}</h2>
-          {editandoId && texto("codigo_regla", "Código", { readOnly: true })}
-          {texto("nombre", "Nombre", { required: true, size: 60 })}
-          {select("sistema", "Sistema", SISTEMAS)}
-          {texto("categoria", "Categoría", { required: true })}
-          {select("tipo_regla", "Tipo", TIPOS)}
-          {texto("descripcion", "Descripción", { size: 80 })}
-          {texto("condicion_texto", "Condición (texto)", { size: 80 })}
-          {texto("ventana_texto", "Ventana (texto)")}
-          {texto("accion_recomendada", "Acción recomendada", { size: 80 })}
-          <button type="submit">Guardar</button>{" "}
-          <button type="button" onClick={() => setForm(null)}>
-            Cancelar
-          </button>
-        </form>
+        <div className="modal-fondo" role="presentation">
+          <form
+            className="modal"
+            onSubmit={guardar}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>{editandoId ? `Editar ${editandoId}` : "Nueva regla"}</h2>
+            {editandoId && texto("codigo_regla", "Código", { readOnly: true })}
+            {texto("nombre", "Nombre", { required: true, size: 60 })}
+            {select("sistema", "Sistema", SISTEMAS)}
+            {texto("categoria", "Categoría", { required: true })}
+            {select("tipo_regla", "Tipo", TIPOS)}
+            {texto("descripcion", "Descripción", { size: 80 })}
+            {texto("condicion_texto", "Condición (texto)", { size: 80 })}
+            {texto("ventana_texto", "Ventana (texto)")}
+            {texto("accion_recomendada", "Acción recomendada", { size: 80 })}
+            <button type="submit">Guardar</button>{" "}
+            <button type="button" onClick={() => setForm(null)}>
+              Cancelar
+            </button>
+          </form>
+        </div>
       )}
 
       <table>

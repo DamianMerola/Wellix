@@ -12,6 +12,13 @@ const VACIO = {
   unidad: "",
   tipo_dato: "Continua",
   fuente: "",
+  valor_maximo: "",
+  valor_minimo: "",
+  frecuencia: "",
+  agrupacion: "",
+  detalle: "",
+  disponible: "",
+  disponibilidad: "",
 };
 
 async function api(path, options = {}) {
@@ -63,6 +70,15 @@ export default function Variables() {
       unidad: v.unidad || "",
       tipo_dato: v.tipo_dato,
       fuente: v.fuente,
+      valor_maximo: v.valor_maximo ?? "",
+      valor_minimo: v.valor_minimo ?? "",
+      frecuencia: v.frecuencia ?? "",
+      agrupacion: v.agrupacion ?? "",
+      detalle: v.detalle ?? "",
+      disponible: v.disponible === null || v.disponible === undefined
+        ? ""
+        : String(v.disponible),
+      disponibilidad: v.disponibilidad ?? "",
     });
     setError("");
   };
@@ -70,7 +86,13 @@ export default function Variables() {
   const guardar = async (e) => {
     e.preventDefault();
     try {
-      const body = JSON.stringify({ ...form, prioridad: Number(form.prioridad) });
+      const body = JSON.stringify({
+        ...form,
+        prioridad: Number(form.prioridad),
+        valor_maximo: Number(form.valor_maximo),
+        valor_minimo: Number(form.valor_minimo),
+        disponible: form.disponible === "true",
+      });
       if (editandoId) {
         await api(`/variables/${editandoId}`, { method: "PUT", body });
       } else {
@@ -99,11 +121,23 @@ export default function Variables() {
   const campo = (name, label, props = {}) => (
     <label style={{ display: "block", marginBottom: 8 }}>
       {label}{" "}
-      <input
-        value={form[name]}
-        onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-        {...props}
-      />
+      {props.options ? (
+        <select
+          value={form[name]}
+          onChange={(e) => setForm({ ...form, [name]: e.target.value })}
+          required={props.required}
+        >
+          {props.options.map(([value, text]) => (
+            <option key={value} value={value}>{text}</option>
+          ))}
+        </select>
+      ) : (
+        <input
+          value={form[name]}
+          onChange={(e) => setForm({ ...form, [name]: e.target.value })}
+          {...props}
+        />
+      )}
     </label>
   );
 
@@ -157,6 +191,28 @@ export default function Variables() {
           {campo("unidad", "Unidad", { required: true })}
           {campo("tipo_dato", "Tipo de dato", { required: true })}
           {campo("fuente", "Fuente", { required: true })}
+          {campo("valor_maximo", "Valor máximo", {
+            required: true,
+            type: "number",
+            step: "any",
+          })}
+          {campo("valor_minimo", "Valor mínimo", {
+            required: true,
+            type: "number",
+            step: "any",
+          })}
+          {campo("frecuencia", "Frecuencia", { required: true })}
+          {campo("agrupacion", "Agrupación", { required: true })}
+          {campo("detalle", "Detalle", { required: true })}
+          {campo("disponibilidad", "Disponibilidad", { required: true })}
+          {campo("disponible", "¿Disponible?", {
+            required: true,
+            options: [
+              ["", "Seleccione…"],
+              ["true", "Sí"],
+              ["false", "No"],
+            ],
+          })}
           <button type="submit">Guardar</button>{" "}
           <button type="button" onClick={() => setForm(null)}>
             Cancelar
