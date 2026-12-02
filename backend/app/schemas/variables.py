@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # AIB existe en los datos actuales de dbo.variable (12 filas), por eso se acepta
@@ -14,15 +14,16 @@ class VariableBase(BaseModel):
     sistema: Sistema
     prioridad: int = Field(ge=1, le=3)
     nombre_variable: str = Field(min_length=1, max_length=400)
-    unidad: Optional[str] = Field(default=None, max_length=100)
+    unidad: str = Field(min_length=1, max_length=100)
     tipo_dato: str = Field(min_length=1, max_length=100)
     fuente: str = Field(min_length=1, max_length=400)
-
-    @field_validator("unidad")
-    @classmethod
-    def unidad_vacia_a_none(cls, v):
-        return v or None
-
+    valor_maximo: float
+    valor_minimo: float
+    frecuencia: str = Field(min_length=1, max_length=100)
+    agrupacion: str = Field(min_length=1, max_length=100)
+    detalle: str = Field(min_length=1)
+    disponible: bool
+    disponibilidad: str = Field(min_length=1)
 
 class VariableCreate(VariableBase):
     pass
@@ -33,5 +34,14 @@ class VariableUpdate(VariableBase):
 
 
 class VariableOut(VariableBase):
+    # Permite seguir mostrando datos históricos que todavía tengan unidad NULL.
+    unidad: Optional[str] = None
+    valor_maximo: Optional[float] = None
+    valor_minimo: Optional[float] = None
+    frecuencia: Optional[str] = None
+    agrupacion: Optional[str] = None
+    detalle: Optional[str] = None
+    disponible: Optional[bool] = None
+    disponibilidad: Optional[str] = None
     id_variable: str
     activo: bool

@@ -187,3 +187,32 @@ body {
 .error {
   color: var(--rojo);
 }
+
+.modal-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 27, 42, 0.45);
+}
+
+.contenido .modal {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.modal label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.modal input,
+.modal select {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+}

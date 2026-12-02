@@ -1,8 +1,9 @@
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 
+from backend.app.auditoria import registrar, usuario_actual
 from backend.app.database import engine
 from backend.app.schemas.reglas import EstadoRegla, ReglaCreate, ReglaOut, ReglaUpdate
 
@@ -72,7 +73,37 @@ def _siguiente_id(connection):
     return f"R{(maximo or 0) + 1:02d}"
 
 
-def _cambiar_estado(id_regla, permitidos, nuevo, accion):
+def _validar_contenido_para_activar(connection, id_regla):
+    cantidad_condiciones = connection.execute(
+        text("""
+            SELECT COUNT(*)
+            FROM dbo.condicion_regla
+            WHERE id_regla = :id_regla AND activo = 1
+        """),
+        {"id_regla": id_regla},
+    ).scalar()
+    cantidad_acciones = connection.execute(
+        text("""
+            SELECT COUNT(*)
+            FROM dbo.accion_regla
+            WHERE id_regla = :id_regla AND activo = 1
+        """),
+        {"id_regla": id_regla},
+    ).scalar()
+    faltantes = []
+    if not cantidad_condiciones:
+        faltantes.append("una condición activa")
+    if not cantidad_acciones:
+        faltantes.append("una acción activa")
+    if faltantes:
+        raise HTTPException(
+            409,
+            f"No se puede activar la regla {id_regla}: debe tener "
+            + " y ".join(faltantes) + ".",
+        )
+
+
+def _cambiar_estado(id_regla, permitidos, nuevo, accion, usuario):
     with engine.begin() as connection:
         row = _obtener(connection, id_regla, bloquear=True)
         if (row.estado or "").upper() not in permitidos:
@@ -81,11 +112,16 @@ def _cambiar_estado(id_regla, permitidos, nuevo, accion):
                 f"No se puede {accion} la regla {id_regla} en estado "
                 f"{row.estado}. Estados validos: {', '.join(sorted(permitidos))}.",
             )
+        if nuevo == "ACTIVA":
+            _validar_contenido_para_activar(connection, id_regla)
         connection.execute(
             text("UPDATE dbo.regla SET estado = :estado WHERE id_regla = :id"),
             {"estado": nuevo, "id": id_regla},
         )
-        return dict(_obtener(connection, id_regla)._mapping)
+        despues = _obtener(connection, id_regla)
+        registrar(connection, usuario, "regla", id_regla, accion,
+                  antes=row, despues=despues, id_regla=id_regla)
+        return dict(despues._mapping)
 
 
 @router.get("", response_model=list[ReglaOut])
@@ -113,7 +149,7 @@ def obtener_regla(id_regla: str):
 
 
 @router.post("", response_model=ReglaOut, status_code=status.HTTP_201_CREATED)
-def crear_regla(datos: ReglaCreate):
+def crear_regla(datos: ReglaCreate, usuario: str = Depends(usuario_actual)):
     with engine.begin() as connection:
         nuevo_id = _siguiente_id(connection)
         valores = datos.model_dump()
@@ -134,11 +170,16 @@ def crear_regla(datos: ReglaCreate):
             """),
             {"id": nuevo_id, **valores},
         )
-        return dict(_obtener(connection, nuevo_id)._mapping)
+        nueva = _obtener(connection, nuevo_id)
+        registrar(connection, usuario, "regla", nuevo_id, "crear",
+                  despues=nueva, id_regla=nuevo_id)
+        return dict(nueva._mapping)
 
 
 @router.put("/{id_regla}", response_model=ReglaOut)
-def modificar_regla(id_regla: str, datos: ReglaUpdate):
+def modificar_regla(
+    id_regla: str, datos: ReglaUpdate, usuario: str = Depends(usuario_actual)
+):
     with engine.begin() as connection:
         actual = _obtener(connection, id_regla, bloquear=True)
         valores = datos.model_dump()
@@ -163,21 +204,24 @@ def modificar_regla(id_regla: str, datos: ReglaUpdate):
             """),
             {"id": id_regla, **valores},
         )
-        return dict(_obtener(connection, id_regla)._mapping)
+        despues = _obtener(connection, id_regla)
+        registrar(connection, usuario, "regla", id_regla, "modificar",
+                  antes=actual, despues=despues, id_regla=id_regla)
+        return dict(despues._mapping)
 
 
 @router.post("/{id_regla}/activar", response_model=ReglaOut)
-def activar_regla(id_regla: str):
-    return _cambiar_estado(id_regla, {"BORRADOR"}, "ACTIVA", "activar")
+def activar_regla(id_regla: str, usuario: str = Depends(usuario_actual)):
+    return _cambiar_estado(id_regla, {"BORRADOR"}, "ACTIVA", "activar", usuario)
 
 
 @router.post("/{id_regla}/desactivar", response_model=ReglaOut)
-def desactivar_regla(id_regla: str):
+def desactivar_regla(id_regla: str, usuario: str = Depends(usuario_actual)):
     return _cambiar_estado(
-        id_regla, {"BORRADOR", "ACTIVA"}, "INACTIVA", "desactivar"
+        id_regla, {"BORRADOR", "ACTIVA"}, "INACTIVA", "desactivar", usuario
     )
 
 
 @router.post("/{id_regla}/reactivar", response_model=ReglaOut)
-def reactivar_regla(id_regla: str):
-    return _cambiar_estado(id_regla, {"INACTIVA"}, "BORRADOR", "reactivar")
+def reactivar_regla(id_regla: str, usuario: str = Depends(usuario_actual)):
+    return _cambiar_estado(id_regla, {"INACTIVA"}, "BORRADOR", "reactivar", usuario)

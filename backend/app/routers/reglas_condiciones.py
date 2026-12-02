@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 
+from backend.app.auditoria import registrar, usuario_actual
 from backend.app.database import engine
 from backend.app.schemas.condiciones_acciones import (
     CondicionCreate,
@@ -85,6 +86,17 @@ def _validar_orden(connection, id_regla, orden, excluir_cond=None):
         )
 
 
+def _siguiente_orden(connection, id_regla):
+    return connection.execute(
+        text("""
+            SELECT ISNULL(MAX(orden), 0) + 1
+            FROM dbo.condicion_regla WITH (UPDLOCK, HOLDLOCK)
+            WHERE id_regla = :regla AND activo = 1
+        """),
+        {"regla": id_regla},
+    ).scalar()
+
+
 def _preparar(connection, datos):
     valores = datos.model_dump()
     nombre = _validar_variable(connection, datos.id_variable, "id_variable")
@@ -115,11 +127,13 @@ def obtener_condicion(id_regla: str, id_cond: int):
 
 
 @router.post("", response_model=CondicionOut, status_code=status.HTTP_201_CREATED)
-def crear_condicion(id_regla: str, datos: CondicionCreate):
+def crear_condicion(
+    id_regla: str, datos: CondicionCreate, usuario: str = Depends(usuario_actual)
+):
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
         valores = _preparar(connection, datos)
-        _validar_orden(connection, id_regla, datos.orden)
+        nuevo_orden = _siguiente_orden(connection, id_regla)
         nuevo_id = connection.execute(
             text("SELECT ISNULL(MAX(id_cond), 0) + 1 FROM dbo.condicion_regla WITH (UPDLOCK, HOLDLOCK)")
         ).scalar()
@@ -138,12 +152,20 @@ def crear_condicion(id_regla: str, datos: CondicionCreate):
                      :pct_setpoint, :pct_tolerancia, :id_variable_setpoint,
                      :ventana_referencia_min, :ventana_texto)
             """),
-            {"id_cond": nuevo_id, "id_regla": id_regla, **valores},
+            {
+                "id_cond": nuevo_id,
+                "id_regla": id_regla,
+                "orden": nuevo_orden,
+                **valores,
+            },
         )
-        return dict(_obtener(connection, id_regla, nuevo_id)._mapping)
+        nueva = _obtener(connection, id_regla, nuevo_id)
+        registrar(connection, usuario, "condicion", nuevo_id, "crear",
+                  despues=nueva, id_regla=id_regla)
+        return dict(nueva._mapping)
 
 
-def _cambiar_activo(id_regla, id_cond, activo):
+def _cambiar_activo(id_regla, id_cond, activo, usuario):
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
         actual = _obtener(connection, id_regla, id_cond)
@@ -162,30 +184,40 @@ def _cambiar_activo(id_regla, id_cond, activo):
             """),
             {"activo": 1 if activo else 0, "id_regla": id_regla, "id_cond": id_cond},
         )
-        return dict(_obtener(connection, id_regla, id_cond)._mapping)
+        despues = _obtener(connection, id_regla, id_cond)
+        registrar(connection, usuario, "condicion", id_cond,
+                  "reactivar" if activo else "desactivar",
+                  antes=actual, despues=despues, id_regla=id_regla)
+        return dict(despues._mapping)
 
 
 @router.post("/{id_cond}/desactivar", response_model=CondicionOut)
-def desactivar_condicion(id_regla: str, id_cond: int):
-    return _cambiar_activo(id_regla, id_cond, False)
+def desactivar_condicion(
+    id_regla: str, id_cond: int, usuario: str = Depends(usuario_actual)
+):
+    return _cambiar_activo(id_regla, id_cond, False, usuario)
 
 
 @router.post("/{id_cond}/reactivar", response_model=CondicionOut)
-def reactivar_condicion(id_regla: str, id_cond: int):
-    return _cambiar_activo(id_regla, id_cond, True)
+def reactivar_condicion(
+    id_regla: str, id_cond: int, usuario: str = Depends(usuario_actual)
+):
+    return _cambiar_activo(id_regla, id_cond, True, usuario)
 
 
 @router.put("/{id_cond}", response_model=CondicionOut)
-def modificar_condicion(id_regla: str, id_cond: int, datos: CondicionUpdate):
+def modificar_condicion(
+    id_regla: str, id_cond: int, datos: CondicionUpdate,
+    usuario: str = Depends(usuario_actual),
+):
     with engine.begin() as connection:
         _regla_editable(connection, id_regla, True)
-        _obtener(connection, id_regla, id_cond)
+        antes = _obtener(connection, id_regla, id_cond)
         valores = _preparar(connection, datos)
-        _validar_orden(connection, id_regla, datos.orden, id_cond)
         connection.execute(
             text("""
                 UPDATE dbo.condicion_regla
-                SET orden = :orden, id_variable = :id_variable,
+                SET id_variable = :id_variable,
                     nombre_variable = :nombre_variable,
                     tipo_condicion = :tipo_condicion, direccion = :direccion,
                     operador = :operador, ventana_min = :ventana_min,
@@ -201,4 +233,7 @@ def modificar_condicion(id_regla: str, id_cond: int, datos: CondicionUpdate):
             """),
             {"id_cond": id_cond, "id_regla": id_regla, **valores},
         )
-        return dict(_obtener(connection, id_regla, id_cond)._mapping)
+        despues = _obtener(connection, id_regla, id_cond)
+        registrar(connection, usuario, "condicion", id_cond, "modificar",
+                  antes=antes, despues=despues, id_regla=id_regla)
+        return dict(despues._mapping)

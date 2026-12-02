@@ -152,9 +152,8 @@ export default function DetalleRegla({ id, estado }) {
   };
 
   const nuevaCond = () => {
-    const siguiente = Math.max(0, ...condiciones.map((c) => c.orden)) + 1;
     setEditCond(null);
-    setFormCond({ ...COND_VACIA, orden: siguiente });
+    setFormCond({ ...COND_VACIA, orden: "" });
     setError("");
   };
 
@@ -213,26 +212,38 @@ export default function DetalleRegla({ id, estado }) {
       <button disabled={bloqueada} onClick={nuevaCond}>Nueva condición</button>
 
       {formCond && (
-        <form onSubmit={guardarCond} style={{ margin: "12px 0" }}>
-          <h4>{editCond ? `Editar condición ${editCond}` : "Nueva condición"}</h4>
-          <Campo form={formCond} setForm={setFormCond} name="orden" label="Orden" type="number" min="1" required />
-          {selectorVariable("id_variable", "Variable", false)}
-          <Campo form={formCond} setForm={setFormCond} name="tipo_condicion" label="Tipo" opciones={TIPOS_CONDICION} />
-          <Campo form={formCond} setForm={setFormCond} name="direccion" label="Dirección" opciones={DIRECCIONES} />
-          <Campo form={formCond} setForm={setFormCond} name="operador" label="Operador" opciones={OPERADORES} />
-          <Campo form={formCond} setForm={setFormCond} name="tipo_ventana" label="Tipo ventana" opciones={TIPOS_VENTANA} />
-          <Campo form={formCond} setForm={setFormCond} name="ventana_min" label="Ventana (min)" type="number" min="0" step="any" />
-          <Campo form={formCond} setForm={setFormCond} name="operador_logico" label="Operador lógico" opciones={OPERADORES_LOGICOS} />
-          <Campo form={formCond} setForm={setFormCond} name="valor_umbral" label="Valor umbral" type="number" step="any" />
-          <Campo form={formCond} setForm={setFormCond} name="pct_cambio" label="% cambio" type="number" step="any" />
-          <Campo form={formCond} setForm={setFormCond} name="pct_setpoint" label="% setpoint" type="number" step="any" />
-          <Campo form={formCond} setForm={setFormCond} name="pct_tolerancia" label="% tolerancia" type="number" step="any" />
-          {selectorVariable("id_variable_setpoint", "Variable setpoint", true)}
-          <Campo form={formCond} setForm={setFormCond} name="ventana_referencia_min" label="Ventana referencia (min)" type="number" min="0" step="any" />
-          <Campo form={formCond} setForm={setFormCond} name="ventana_texto" label="Ventana (texto)" size={60} maxLength={800} />
-          <button type="submit">Guardar</button>{" "}
-          <button type="button" onClick={() => setFormCond(null)}>Cancelar</button>
-        </form>
+        <div className="modal-fondo" role="presentation">
+          <form
+            className="modal"
+            onSubmit={guardarCond}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4>{editCond ? `Editar condición ${editCond}` : "Nueva condición"}</h4>
+            <Campo
+              form={formCond}
+              setForm={setFormCond}
+              name="orden"
+              label="Orden asignado automáticamente"
+              readOnly
+            />
+            {selectorVariable("id_variable", "Variable", false)}
+            <Campo form={formCond} setForm={setFormCond} name="tipo_condicion" label="Tipo" opciones={TIPOS_CONDICION} />
+            <Campo form={formCond} setForm={setFormCond} name="direccion" label="Dirección" opciones={DIRECCIONES} />
+            <Campo form={formCond} setForm={setFormCond} name="operador" label="Operador" opciones={OPERADORES} />
+            <Campo form={formCond} setForm={setFormCond} name="tipo_ventana" label="Tipo ventana" opciones={TIPOS_VENTANA} />
+            <Campo form={formCond} setForm={setFormCond} name="ventana_min" label="Ventana (min)" type="number" min="0" step="any" />
+            <Campo form={formCond} setForm={setFormCond} name="operador_logico" label="Operador lógico" opciones={OPERADORES_LOGICOS} />
+            <Campo form={formCond} setForm={setFormCond} name="valor_umbral" label="Valor umbral" type="number" step="any" />
+            <Campo form={formCond} setForm={setFormCond} name="pct_cambio" label="% cambio" type="number" step="any" />
+            <Campo form={formCond} setForm={setFormCond} name="pct_setpoint" label="% setpoint" type="number" step="any" />
+            <Campo form={formCond} setForm={setFormCond} name="pct_tolerancia" label="% tolerancia" type="number" step="any" />
+            {selectorVariable("id_variable_setpoint", "Variable setpoint", true)}
+            <Campo form={formCond} setForm={setFormCond} name="ventana_referencia_min" label="Ventana referencia (min)" type="number" min="0" step="any" />
+            <Campo form={formCond} setForm={setFormCond} name="ventana_texto" label="Ventana (texto)" size={60} maxLength={800} />
+            <button type="submit">Guardar</button>{" "}
+            <button type="button" onClick={() => setFormCond(null)}>Cancelar</button>
+          </form>
+        </div>
       )}
 
       <table>
@@ -288,15 +299,21 @@ export default function DetalleRegla({ id, estado }) {
       </button>
 
       {formAcc && (
-        <form onSubmit={guardarAcc} style={{ margin: "12px 0" }}>
-          <h4>{editAcc ? `Editar acción ${editAcc}` : "Nueva acción"}</h4>
-          <Campo form={formAcc} setForm={setFormAcc} name="tipo_accion" label="Tipo" opciones={TIPOS_ACCION} />
-          <Campo form={formAcc} setForm={setFormAcc} name="severidad" label="Severidad" opciones={SEVERIDADES} />
-          <Campo form={formAcc} setForm={setFormAcc} name="canal_notificacion" label="Canal" required maxLength={200} size={40} />
-          <Campo form={formAcc} setForm={setFormAcc} name="destinatario" label="Destinatario" size={40} />
-          <button type="submit">Guardar</button>{" "}
-          <button type="button" onClick={() => setFormAcc(null)}>Cancelar</button>
-        </form>
+        <div className="modal-fondo" role="presentation">
+          <form
+            className="modal"
+            onSubmit={guardarAcc}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4>{editAcc ? `Editar acción ${editAcc}` : "Nueva acción"}</h4>
+            <Campo form={formAcc} setForm={setFormAcc} name="tipo_accion" label="Tipo" opciones={TIPOS_ACCION} />
+            <Campo form={formAcc} setForm={setFormAcc} name="severidad" label="Severidad" opciones={SEVERIDADES} />
+            <Campo form={formAcc} setForm={setFormAcc} name="canal_notificacion" label="Canal" required maxLength={200} size={40} />
+            <Campo form={formAcc} setForm={setFormAcc} name="destinatario" label="Destinatario" size={40} />
+            <button type="submit">Guardar</button>{" "}
+            <button type="button" onClick={() => setFormAcc(null)}>Cancelar</button>
+          </form>
+        </div>
       )}
 
       <table>

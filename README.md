@@ -29,7 +29,11 @@ frontend/
 
 ## Estado
 
-Versión inicial del proyecto. ABM de Variables, Reglas, Condiciones y Acciones funcionando (ver `docs/`).
+**Versión 1.0 interna.** Lista para despliegue controlado y prueba piloto. Ver
+`docs/Version_1.0_interna.md` para lo incluido y lo pendiente antes de
+producción.
+
+ABM de Variables, Reglas, Condiciones y Acciones funcionando (ver `docs/`).
 
 ## Cómo ejecutarlo
 
@@ -42,7 +46,7 @@ Configuración por ambiente:
 Backend (desde la raíz del repo):
 
 ```
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Frontend (desde `frontend/`; la primera vez correr `npm install`):
@@ -53,6 +57,22 @@ npm run dev
 
 - ABM: http://localhost:5173
 - Documentación de la API: http://localhost:8000/docs
+
+## Prueba MVP desde otra PC
+
+Para que otro usuario pruebe Wellix desde la misma red local:
+
+1. En la PC donde está el proyecto, obtener la IPv4 con `ipconfig`.
+2. En `backend/.env`, agregar esa IP al origen permitido:
+
+   ```
+   CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://IP_DE_TU_PC:5173
+   ```
+
+3. Iniciar el backend con `--host 0.0.0.0` y el frontend con `npm run dev`.
+4. Desde la PC de Damian abrir `http://IP_DE_TU_PC:5173`.
+
+El frontend detecta automáticamente el mismo host para llamar al backend en el puerto `8000`. Si Windows Firewall pregunta, permitir Python y Node.js solamente en la red privada. Esta modalidad es para prueba interna: todavía no tiene autenticación ni HTTPS.
 
 ## Tests
 

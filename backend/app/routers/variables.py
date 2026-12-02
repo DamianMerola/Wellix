@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import text
 
+from backend.app.auditoria import registrar, usuario_actual
 from backend.app.database import engine
 from backend.app.schemas.variables import (
     VariableCreate,
@@ -20,13 +21,16 @@ ESTADO_REGLA_ACTIVA = "ACTIVA"
 
 COLUMNAS = """
     id_variable, sistema, prioridad, nombre_variable,
-    unidad, tipo_dato, fuente, activo
+    unidad, tipo_dato, fuente, valor_maximo, valor_minimo, frecuencia,
+    agrupacion, detalle, disponible, disponibilidad, activo
 """
 
 
 def _fila_a_dict(row):
     d = dict(row._mapping)
     d["activo"] = bool(d["activo"])
+    if d["disponible"] is not None:
+        d["disponible"] = bool(d["disponible"])
     return d
 
 
@@ -106,7 +110,7 @@ def obtener_variable(id_variable: str):
 
 
 @router.post("", response_model=VariableOut, status_code=status.HTTP_201_CREATED)
-def crear_variable(datos: VariableCreate):
+def crear_variable(datos: VariableCreate, usuario: str = Depends(usuario_actual)):
     with engine.begin() as connection:
         _validar_nombre_unico(connection, datos.sistema, datos.nombre_variable)
         nuevo_id = _siguiente_id(connection)
@@ -114,20 +118,28 @@ def crear_variable(datos: VariableCreate):
             text("""
                 INSERT INTO dbo.variable
                     (id_variable, sistema, prioridad, nombre_variable,
-                     unidad, tipo_dato, fuente, activo)
+                     unidad, tipo_dato, fuente, valor_maximo, valor_minimo,
+                     frecuencia, agrupacion, detalle, disponible,
+                     disponibilidad, activo)
                 VALUES
                     (:id, :sistema, :prioridad, :nombre_variable,
-                     :unidad, :tipo_dato, :fuente, 1)
+                     :unidad, :tipo_dato, :fuente, :valor_maximo,
+                     :valor_minimo, :frecuencia, :agrupacion, :detalle,
+                     :disponible, :disponibilidad, 1)
             """),
             {"id": nuevo_id, **datos.model_dump()},
         )
-        return _fila_a_dict(_obtener(connection, nuevo_id))
+        nueva = _obtener(connection, nuevo_id)
+        registrar(connection, usuario, "variable", nuevo_id, "crear", despues=nueva)
+        return _fila_a_dict(nueva)
 
 
 @router.put("/{id_variable}", response_model=VariableOut)
-def modificar_variable(id_variable: str, datos: VariableUpdate):
+def modificar_variable(
+    id_variable: str, datos: VariableUpdate, usuario: str = Depends(usuario_actual)
+):
     with engine.begin() as connection:
-        _obtener(connection, id_variable, bloquear=True)
+        antes = _obtener(connection, id_variable, bloquear=True)
         _validar_nombre_unico(
             connection, datos.sistema, datos.nombre_variable, id_variable
         )
@@ -139,18 +151,28 @@ def modificar_variable(id_variable: str, datos: VariableUpdate):
                     nombre_variable = :nombre_variable,
                     unidad = :unidad,
                     tipo_dato = :tipo_dato,
-                    fuente = :fuente
+                    fuente = :fuente,
+                    valor_maximo = :valor_maximo,
+                    valor_minimo = :valor_minimo,
+                    frecuencia = :frecuencia,
+                    agrupacion = :agrupacion,
+                    detalle = :detalle,
+                    disponible = :disponible,
+                    disponibilidad = :disponibilidad
                 WHERE id_variable = :id
             """),
             {"id": id_variable, **datos.model_dump()},
         )
-        return _fila_a_dict(_obtener(connection, id_variable))
+        despues = _obtener(connection, id_variable)
+        registrar(connection, usuario, "variable", id_variable, "modificar",
+                  antes=antes, despues=despues)
+        return _fila_a_dict(despues)
 
 
 @router.post("/{id_variable}/desactivar", response_model=VariableOut)
-def desactivar_variable(id_variable: str):
+def desactivar_variable(id_variable: str, usuario: str = Depends(usuario_actual)):
     with engine.begin() as connection:
-        _obtener(connection, id_variable, bloquear=True)
+        antes = _obtener(connection, id_variable, bloquear=True)
         reglas = _reglas_activas_que_usan(connection, id_variable)
         if reglas:
             raise HTTPException(
@@ -162,15 +184,21 @@ def desactivar_variable(id_variable: str):
             text("UPDATE dbo.variable SET activo = 0 WHERE id_variable = :id"),
             {"id": id_variable},
         )
-        return _fila_a_dict(_obtener(connection, id_variable))
+        despues = _obtener(connection, id_variable)
+        registrar(connection, usuario, "variable", id_variable, "desactivar",
+                  antes=antes, despues=despues)
+        return _fila_a_dict(despues)
 
 
 @router.post("/{id_variable}/reactivar", response_model=VariableOut)
-def reactivar_variable(id_variable: str):
+def reactivar_variable(id_variable: str, usuario: str = Depends(usuario_actual)):
     with engine.begin() as connection:
-        _obtener(connection, id_variable, bloquear=True)
+        antes = _obtener(connection, id_variable, bloquear=True)
         connection.execute(
             text("UPDATE dbo.variable SET activo = 1 WHERE id_variable = :id"),
             {"id": id_variable},
         )
-        return _fila_a_dict(_obtener(connection, id_variable))
+        despues = _obtener(connection, id_variable)
+        registrar(connection, usuario, "variable", id_variable, "reactivar",
+                  antes=antes, despues=despues)
+        return _fila_a_dict(despues)

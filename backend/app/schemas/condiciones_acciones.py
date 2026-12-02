@@ -19,10 +19,9 @@ Severidad = Literal["ALTA", "MEDIA", "BAJA"]
 TipoAccion = Literal["ALERTA"]
 
 
-class CondicionBase(BaseModel):
+class CondicionCampos(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    orden: int = Field(ge=1)
     # id de dbo.variable o el comodin "TODAS"
     id_variable: str = Field(min_length=1, max_length=100)
     tipo_condicion: TipoCondicion
@@ -45,15 +44,16 @@ class CondicionBase(BaseModel):
         return v or None
 
 
-class CondicionCreate(CondicionBase):
+class CondicionCreate(CondicionCampos):
     pass
 
 
-class CondicionUpdate(CondicionBase):
+class CondicionUpdate(CondicionCampos):
     pass
 
 
-class CondicionOut(CondicionBase):
+class CondicionOut(CondicionCampos):
+    orden: int
     id_cond: int
     id_regla: str
     nombre_variable: Optional[str] = None

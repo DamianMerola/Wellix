@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,11 +29,16 @@ def client(monkeypatch):
     # Las pruebas escriben en la BD configurada en backend/.env, pero nunca hacen commit.
     connection = database.engine.connect()
     transaccion = connection.begin()
+    # La tabla se crea dentro de la transaccion (se revierte) para no depender del script aplicado.
+    script = Path(__file__).resolve().parents[2] / "docs" / "sql" / "001_auditoria.sql"
+    connection.exec_driver_sql(script.read_text(encoding="utf-8"))
     falso = _EngineEnTransaccion(connection)
     for modulo in (reglas, reglas_acciones, reglas_condiciones, variables):
         monkeypatch.setattr(modulo, "engine", falso)
     try:
-        yield TestClient(app)
+        cliente = TestClient(app)
+        cliente.conexion = connection
+        yield cliente
     finally:
         transaccion.rollback()
         connection.close()
