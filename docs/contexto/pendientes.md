@@ -15,6 +15,7 @@ Lista viva, en el orden sugerido. Actualizar al avanzar.
 - Validar con Damian si los campos de Variables deben ser obligatorios también en la base existente y en todos los ambientes.
 - Definir si se puede editar una regla ACTIVA.
 - Aviso ante ediciÃ³n concurrente de la misma regla.
+- Implementar en el futuro motor la exclusión de variables sin `valor_maximo` o `valor_minimo` en R02; actualmente el ABM solo administra la configuración.
 
 ## Con otras personas
 

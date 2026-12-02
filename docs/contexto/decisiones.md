@@ -20,3 +20,7 @@ Registro de decisiones y su motivo. Agregar al final, con fecha.
 - **Operadores lógicos combinables.** Una regla puede combinar condiciones con `Y` y `O`. Los valores definidos en el Excel `Motor_Reglas` son la referencia funcional; el ABM no impone un único operador para toda la regla.
 - **Campos completos de Variables.** El alta y la edición exigen también `valor_maximo`, `valor_minimo`, `frecuencia`, `agrupacion`, `detalle`, `disponible` y `disponibilidad`. Los registros históricos que tengan esos campos nulos se siguen pudiendo consultar y deben completarse al editar.
 - **Auditoría en tabla `dbo.auditoria`** (script `docs/sql/001_auditoria.sql`): un registro por alta, edición, baja, activación y reactivación, con usuario, fecha y JSON antes/después, en la misma transacción del cambio. Hasta que haya login el usuario sale del header `X-Usuario` (`anonimo` si falta); es provisorio y falsificable.
+
+## 02/12/2026
+
+- **Regla R02 y variables sin límites físicos.** Cuando R02 use el comodín `TODAS`, el futuro motor debe evaluar únicamente las variables que tengan `valor_maximo` y `valor_minimo` definidos. La variable `V36` (`Carta`) queda excluida porque no tiene límites físicos. El ABM actual solo administra la configuración y todavía no ejecuta las reglas.
