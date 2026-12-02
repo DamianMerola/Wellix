@@ -19,7 +19,7 @@ Lo marcado con **⚠ A confirmar** es una interpretación a partir de los nombre
 
 - **Simple / Compuesta:** **⚠ A confirmar.** Interpretación: compuesta combina varias condiciones con `operador_logico` (Y / O).
 - **Estados:** BORRADOR (en preparación), ACTIVA (en uso), INACTIVA (dada de baja). **⚠ A confirmar** qué hace el motor con cada uno; se asume que solo evalúa las ACTIVA.
-- **`TODAS` en una condición:** comodín que aplica a todas las variables.
+- **`TODAS` en una condición:** comodín que aplica a todas las variables elegibles para el tipo de condición. En R02, son las variables con `valor_maximo` y `valor_minimo` definidos; por eso `V36` (`Carta`) no aplica.
 
 ## Tipos de condición (**⚠ A confirmar** todos)
 
