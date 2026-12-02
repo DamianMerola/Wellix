@@ -1,6 +1,6 @@
 # Despliegue de Wellix: de `localhost` a usuarios reales
 
-Estado a 05/11/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona y está probado en la PC de desarrollo contra `Wellix_dv`. **No está listo para entregarse a otros usuarios.** Funcionar en `localhost` no demuestra que un usuario autorizado pueda usarlo sin el entorno de desarrollo instalado.
+Estado a 02/12/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona, está probado y fue publicado en `develop`. El despliegue en un servidor Windows queda a cargo de Damian siguiendo `docs/Despliegue_Damian.md`.
 
 ## Criterio de salida
 
@@ -11,15 +11,15 @@ Estado a 05/11/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona
 | ✅ | Baja y reactivación probadas |
 | ✅ | Condiciones y Acciones probadas |
 | ✅ | Tests automáticos del backend (`backend/tests`) |
-| ⬜ | Flujo React → API → SQL Server probado por otro usuario, desde otra PC |
+| ✅ | Flujo React → API → SQL Server probado por otro usuario, desde otra PC |
 | ⬜ | Manejo de errores probado (caída de la base o de la red, no solo 409/422) |
 | ⬜ | Autenticación y roles |
-| ⬜ | Auditoría (quién cambió qué y cuándo) |
-| ⬜ | Configuración por ambiente (sin `localhost` fijo) |
+| ✅ | Auditoría implementada; falta reemplazar el usuario provisorio cuando haya login |
+| ✅ | Configuración por ambiente (sin `localhost` fijo) |
 | ⬜ | Despliegue en ambiente compartido con URL estable y HTTPS |
 | ⬜ | Base y credenciales definitivas (permisos mínimos) |
 | ⬜ | Respaldo, logs y monitoreo |
-| ⬜ | Piloto con 1 o 2 usuarios |
+| ⬜ | Piloto formal con 1 o 2 usuarios en el servidor de Damian |
 
 ## Brechas detectadas en el código
 
@@ -59,9 +59,8 @@ Estado a 05/11/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona
 ## Orden sugerido
 
 1. Definir con Sistemas ambiente, URL y método de autenticación (condiciona todo lo demás).
-2. Implementar login y roles en la API y en React.
-3. Agregar auditoría (usuario y fecha en altas, ediciones y bajas).
-4. Parametrizar CORS, `API_URL` y la conexión a la base por ambiente.
-5. Compilar el frontend, desplegarlo con HTTPS y la API como servicio.
-6. Probar desde otra PC, incluyendo errores (base caída, usuario sin permiso).
-7. Piloto con 1 o 2 usuarios y recién después ampliar.
+2. Configurar la base, `backend/.env` y `dbo.auditoria` en el servidor.
+3. Compilar el frontend y desplegarlo con IIS o reverse proxy.
+4. Ejecutar FastAPI como servicio, sin `--reload`.
+5. Definir login y roles en la API y en React.
+6. Probar errores (base caída, usuario sin permiso) y realizar el piloto.
