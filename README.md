@@ -29,7 +29,11 @@ frontend/
 
 ## Estado
 
-Versión inicial del proyecto. ABM de Variables, Reglas, Condiciones y Acciones funcionando (ver `docs/`).
+**Versión 1.0 interna.** Lista para despliegue controlado y prueba piloto. Ver
+`docs/Version_1.0_interna.md` para lo incluido y lo pendiente antes de
+producción.
+
+ABM de Variables, Reglas, Condiciones y Acciones funcionando (ver `docs/`).
 
 ## Cómo ejecutarlo
 
