@@ -1,0 +1,129 @@
+# Parametros de las reglas: completan los valores [X] del Excel
+# (hoja CondicionRegla). Todo valor marcado "PENDIENTE" es un default
+# provisorio hasta que el equipo de operaciones lo valide.
+#
+# Precedencia: reglas.<id>.condiciones.<orden>  >  valor en Excel  >  defaults
+
+defaults:
+  pct_cambio: 0.20        # PENDIENTE - % de cambio para TASA_CAMBIO / FLUCTUACION / DESVIACION
+  pct_tolerancia: 0.02    # PENDIENTE - % de variacion maxima para considerar ESTABLE (CTE)
+  pct_setpoint: 0.02      # +/- 2% del limite (respuesta en Excel R04/R06)
+  ventana_min: 30         # ventana cuando la condicion no la especifica
+
+evaluacion:
+  # Resolucion de la grilla por sistema. PCP: el catalogo define promedios
+  # horarios (frecuencia 'hora', agrupacion 'Promedio'); el SQL de origen
+  # promedia por hora y las ventanas < 60 min equivalen a 2 horas consecutivas.
+  frecuencia_grilla:
+    PCP: 60min
+    default: 10min
+  # Cada regla acepta: activa (false = no se evalua), condiciones_opcionales
+  # (ordenes que se omiten si la variable no tiene datos), excluir_variables,
+  # ventana_min y overrides por condicion (pct_*, operador, direccion, ...).
+  min_puntos_ventana: 2      # minimo de muestras en la ventana para evaluar
+  incluir_borradores: true   # las reglas estan en BORRADOR; true = evaluarlas igual
+  # PCP y BM/AIB se evaluan segun el sistema vigente del maestro SGO. BES sigue
+  # deshabilitado hasta conectar y validar su origen de telemetria.
+  sistemas_habilitados: [PCP, AIB]
+  deduplicar_activas: true   # no generar nueva alerta si ya hay una ACTIVA (pozo+regla+variable)
+  # Pozos que no se evaluan segun el estado del maestro (oro.activo.pozo)
+  excluir_estados_pozo: [Suspendido]
+  # Pozos sin ningun valor valido de telemetria en toda la ventana leida (incluye
+  # lookback; los registros solo con calidad OPC no cuentan): no se evaluan ni generan
+  # alertas. R03 informa solo cortes de pozos que tenian datos y los perdieron.
+  # Las reglas que no se pueden evaluar por falta de una variable tampoco se informan.
+  omitir_pozos_sin_datos: true
+  # Variables a las que aplican R01/R02/R03 ("TODAS"): solo telemetria disponible
+  solo_variables_disponibles: true
+  # Bomba detenida (frecuencia/RPM ~ 0): las senales quedan congeladas en 0 o
+  # cambian bruscamente al parar/arrancar. Se suprimen reglas y referencias
+  # durante la parada y el margen posterior, salvo reglas_no_suprimidas.
+  pozo_parado:
+    variables: [V01, RPM]      # parada si alguna de estas es <= umbral
+    umbral: 0.5
+    # MARCHA = fraccion de la hora con frecuencia > umbral (la calcula el SQL).
+    # Una hora con parada parcial tiene promedios artificialmente bajos
+    # (falsas caidas de torque/corriente), por eso se trata como parada.
+    variable_marcha: MARCHA
+    marcha_minima: 0.9         # PENDIENTE
+    margen_min: 60             # PENDIENTE - 1 hora de estabilizacion tras arrancar
+    reglas_no_suprimidas: [R03]
+    por_sistema:
+      # En AIB no hay frecuencia/RPM en el mapeo validado; GPM representa los golpes de la bomba.
+      AIB:
+        variables: [V41]
+        umbral: 0.5
+  # Las reglas operativas solo se evalúan luego de 24 h completas de señal activa
+  # y estable en el régimen actual. Esto evita alertar por transitorios de parada,
+  # arranque o cambio de velocidad. R03 sigue informando falta de comunicación.
+  regimen_estable:
+    reglas_excluidas: [R03]
+    ventana_min: 1440
+    pct_tolerancia: 0.02
+    umbral_activo: 0.5
+    variables_por_sistema:
+      PCP: [V01, RPM]
+      AIB: [V41]
+
+reglas:
+  R01:
+    ventana_min: 30
+    # Una alerta por pozo con todas las variables congeladas (variables_afectadas en la
+    # evidencia): suele ser el SCADA reteniendo el ultimo valor, no una falla por senal.
+    agrupar_variables: true
+    # AVEVA almacena por excepcion (banda muerta) y la tabla interpola a 1/min: Corriente,
+    # Frecuencia o RPM constantes por horas es normal. Solo hay congelamiento real (SCADA /
+    # comunicacion retenida) cuando TODAS las variables, incluido el Torque, quedan fijas a la vez.
+    requiere_todas_variables: true
+    # Todas las senales fijas a la vez = comunicacion retenida: solo se informa si el
+    # pozo sigue en ese estado al momento de correr el proceso (ver R03).
+    solo_vigente: true
+    # Ademas se excluyen automaticamente los limites/setpoints (V13, V14, V44).
+    # V01 (Frecuencia): con variador la bomba opera a frecuencia fija por diseño. PENDIENTE validar.
+    excluir_variables: [V01, RPM]
+    condiciones:
+      1: {pct_tolerancia: 0.0}        # Respuesta Excel: "Ok, sin tolerancia"
+  R03:
+    ventana_min: 30
+    # Corte de comunicacion: solo se informa si sigue vigente al correr el proceso
+    # (el episodio llega al ultimo punto de la ventana). Cortes ya resueltos no alertan.
+    solo_vigente: true
+  R04:
+    condiciones:
+      1: {pct_setpoint: 0.02}         # Limite +/-2% (V02 vs V13)
+  R05:
+    # Desactivada: no existe en telemetria el limite/setpoint de frecuencia
+    # (V44). Reactivar cuando AVEVA publique ese tag.
+    activa: false
+    condiciones:
+      1: {pct_setpoint: 0.02}         # Limite (V01 vs V44)
+  R06:
+    condiciones:
+      1: {pct_setpoint: 0.02}         # Limite +/-2% (V03 vs V14)
+  R07:
+    # Excel: ventana <= 10 min sobre datos que son promedios horarios ->
+    # caida >= 20 % entre dos horas consecutivas (horas con parada parcial
+    # quedan excluidas por pozo_parado/MARCHA). Se mantiene Torque + Corriente
+    # (la descripcion menciona Frecuencia, pero con variador es fija).
+    ventana_min: 60
+    condiciones:
+      1: {pct_cambio: 0.20, ventana_min: 60}
+      2: {pct_cambio: 0.20, ventana_min: 60}
+  R12:
+    # V22 (factor de potencia) no lo calcula el VSD en DA: se evalua con
+    # corriente + presion de fondo cuando no hay dato de V22.
+    condiciones_opcionales: [3]
+  R15:
+    condiciones:
+      # El nombre de la regla dice "Carga Minima ↑"; el Excel cargo BAJA.
+      2: {direccion: SUBE}
+  R14:
+    condiciones:
+      1: {pct_cambio: 0.10, ventana_referencia_min: 1440}   # PENDIENTE
+  R19:
+    condiciones:
+      1: {pct_cambio: 0.20, ventana_referencia_min: 1440}   # PENDIENTE (ventana 30 min vs 24 h)
+  R20:
+    # El arranque requiere 24 h de telemetría válida como referencia.
+    # No evaluar hasta que Operaciones defina los parámetros de aceptación.
+    activa: false

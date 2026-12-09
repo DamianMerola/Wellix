@@ -1,0 +1,43 @@
+# Origen de telemetria BES: tabla tipada en Azure SQL (sql/crear_telemetria_bes.sql),
+# derivada de dbo.telemetria_pampa_bes (registros "pozo;variable;valor;inicio;fin").
+# Cada registro es un valor constante entre inicio y fin (almacenamiento por cambio).
+# El motor lo lleva a la grilla BES (evaluacion.frecuencia_grilla, 10 min) con
+# promedio ponderado por tiempo; los huecos (fin < siguiente inicio) quedan sin dato.
+
+# Variable de la fuente -> id_variable del catalogo. Varias fuentes con el mismo
+# id (p. ej. las 3 fases) se promedian. Las no listadas no se leen.
+variables:
+  IRMSA: V16            # corriente por fase
+  IRMSB: V16
+  IRMSC: V16
+  VRMSAB: V15           # tension por fase (de linea)
+  VRMSBC: V15
+  VRMSCA: V15
+  Frecuencia: V17
+  PFondo: V19           # presion de fondo (intake)
+  PBP: V20              # presion boca de pozo / tubing
+  Factor Potencia: V22
+  TBP: V23              # temperatura boca de pozo
+  TMotor: V25
+  TFondo: V26
+  VIBR: VIBR            # sin regla asociada (V27/V28 no disponibles en el catalogo)
+  Sumergencia: SUMERGENCIA
+  # Nombres alternativos (controladores anteriores, p. ej. PC-1012 / PC-1168 hasta 2024)
+  Corriente: V16
+  "Pres  Fondo": V19    # con doble espacio, tal cual la fuente
+  Temp Fondo: V26
+  Presion de Tubing: V20
+
+# Pertenencia al proyecto: un pozo existe en la telemetria BES si tiene alguna senal
+# de la bomba (los que solo tienen PBP/TA/TBP son sensores de boca de pozo) y su
+# ultimo dato no es mas de max_antiguedad_dias anterior al dato mas reciente de la fuente.
+variables_bomba: [IRMSA, IRMSB, IRMSC, Frecuencia, Corriente]
+max_antiguedad_dias: 30
+
+# Variable (ya mapeada) usada para MARCHA: fraccion del intervalo con la bomba girando.
+variable_marcha: V17
+umbral_marcha: 0.5
+
+# Registros anteriores a "desde" que se buscan para conocer el valor vigente al inicio
+# de la ventana (almacenamiento por cambio: el ultimo cambio puede ser antiguo).
+max_vigencia_dias: 7
