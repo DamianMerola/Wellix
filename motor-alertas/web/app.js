@@ -1806,7 +1806,9 @@ function renderWellMap() {
     yacimientoFilter === "TODOS" || boundaryYacimientoKey(feature) === yacimientoFilter
   );
   els.wellMapAlertCount.textContent = String(mapAlerts.length);
-  els.wellMapCount.textContent = `${openAlertCount} abiertas · ${located.length} pozos en el mapa${mapBoundaryError ? " · Mapa incompleto" : ""}`;
+  const wellCountLabel = `${located.length} ${located.length === 1 ? "pozo con alerta visible" : "pozos con alertas visibles"}`;
+  const openAlertLabel = `${openAlertCount} ${openAlertCount === 1 ? "alerta abierta" : "alertas abiertas"}`;
+  els.wellMapCount.textContent = `${wellCountLabel} · ${openAlertLabel}${mapBoundaryError ? " · Mapa incompleto" : ""}`;
   els.wellMapLoading.hidden = !mapLoading;
   els.wellMap.setAttribute("aria-busy", String(mapLoading));
   els.wellMap.setAttribute(
