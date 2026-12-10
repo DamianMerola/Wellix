@@ -895,7 +895,6 @@ const els = {
   alertsView: document.querySelector("#alerts-view"),
   wellsView: document.querySelector("#wells-view"),
   pageTitle: document.querySelector("#page-title"),
-  pageDescription: document.querySelector("#page-description"),
   simulationNotice: document.querySelector("#simulation-notice"),
   selectedWellFilter: document.querySelector("#selected-well-filter"),
   selectedWellFilterLabel: document.querySelector("#selected-well-filter-label"),
@@ -2008,11 +2007,6 @@ function activateTab(tab) {
   els.wellsView.hidden = !isWells;
   els.rulesView.hidden = !isRules;
   els.pageTitle.textContent = isWells ? "Mapa de pozos" : isRules ? "Reglas" : "Alertas de pozos";
-  els.pageDescription.textContent = isWells
-    ? "Distribucion geografica de pozos y alertas del periodo consultado"
-    : isRules
-      ? "Listado de reglas habilitadas en la configuración actual del motor"
-      : "Vista operacional por severidad, pozo, regla y telemetria asociada";
   document.querySelectorAll("[data-app-tab]").forEach((link) => {
     const active = link.dataset.appTab === tab;
     link.classList.toggle("active", active);

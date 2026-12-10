@@ -341,6 +341,10 @@ h1 {
   font-weight: 600;
 }
 
+.simulation-notice[hidden] {
+  display: none;
+}
+
 .back-to-map-button {
   display: inline-flex;
   align-items: center;
