@@ -44,7 +44,6 @@ const mockAlerts = [
       ["Ultima intervencion", "23/09 14:30 - ajuste de variador y revision de transmision. El pozo quedo estable durante 11 h."],
       ["Alerta actual", "Batch BATCH-20260923 evaluo R07 y detecto nueva caida conjunta de torque y frecuencia."]
     ],
-    quality: [["Torque", 96], ["Frecuencia", 95], ["Corriente", 91], ["Setpoints", 88]]
   },
   {
     id: "ALT-000139",
@@ -92,7 +91,6 @@ const mockAlerts = [
       ["Ultima intervencion", "24/09 09:10 - limpieza de filtro y verificacion de valvula en manifold."],
       ["Alerta actual", "La regla compuesta cumplio corriente baja, presion de fondo en suba y frecuencia estable."]
     ],
-    quality: [["Corriente", 93], ["Presion", 90], ["Frecuencia", 98], ["Temperatura", 86]]
   },
   {
     id: "ALT-000132",
@@ -140,7 +138,6 @@ const mockAlerts = [
       ["Ultima intervencion", "20/09 16:20 - cambio de grampa y ajuste de carrera. Inspeccion de varillas pendiente."],
       ["Estado actual", "Reconocida a las 01:48; la ventana de vibracion coincide con caida brusca de cargas."]
     ],
-    quality: [["Carga max", 87], ["Carga min", 86], ["GPM", 97], ["Vibracion", 92]]
   },
   {
     id: "ALT-000128",
@@ -187,7 +184,6 @@ const mockAlerts = [
       ["Ultima intervencion", "18/09 11:05 - ajuste de setpoint operativo y control de nivel dinamico."],
       ["Alerta actual", "Frecuencia sostenida cerca del limite; validar caudal y nivel dinamico antes de ajustar."]
     ],
-    quality: [["Frecuencia", 99], ["Setpoint", 96], ["Corriente", 94], ["Caudal", 74]]
   }
 ];
 
@@ -426,7 +422,6 @@ function mapApiAlert(a, all) {
     evidence,
     evidenceSummary: conditionSummary(a.id_regla, sys, evidence),
     history,
-    quality: [],
     fromApi: true
   };
 }
@@ -703,8 +698,7 @@ function buildTelemetry(payload) {
     series: valuesByKey,
     raw: valuesByKey,
     timestamps: stamps,
-    window: payload.ventana_alerta || null,
-    quality: series.map((s) => [s.nombre, Math.round(s.calidad_pct)])
+    window: payload.ventana_alerta || null
   };
 }
 
@@ -835,7 +829,6 @@ async function ensureTelemetry(alert) {
     if (telemetryRequests.get(key) === request) telemetryRequests.delete(key);
   }
   alert.telemetry = telemetryCache.get(key);
-  alert.quality = alert.telemetry ? alert.telemetry.quality : [];
   if (alert.id === selectedId) {
     setTelemetryLoading(false);
     renderSelected(alert);
@@ -930,7 +923,6 @@ const els = {
   wellGross: document.querySelector("#well-gross"),
   wellNet: document.querySelector("#well-net"),
   wellDetails: document.querySelector("#well-details"),
-  qualityList: document.querySelector("#quality-list"),
   rulesView: document.querySelector("#rules-view"),
   rulesCount: document.querySelector("#rules-count"),
   rulesStatus: document.querySelector("#rules-status"),
@@ -1218,19 +1210,6 @@ function renderSelected(alert) {
 
   els.wellDetails.innerHTML = details
     .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
-    .join("");
-
-  els.qualityList.innerHTML = alert.quality
-    .map(([label, value]) => {
-      const state = value < 80 ? "bad" : value < 90 ? "warn" : "";
-      return `
-        <div class="quality-row">
-          <span>${escapeHtml(label)}</span>
-          <div class="track"><div class="fill ${state}" style="width:${value}%"></div></div>
-          <strong>${value}%</strong>
-        </div>
-      `;
-    })
     .join("");
 
   els.liveRegion.textContent = `Alerta seleccionada ${alert.id}, pozo ${alert.well.name}`;
@@ -2104,7 +2083,6 @@ function render() {
           ["Fecha ultimo control", selectedWell.lastControl ? fmtTime(selectedWell.lastControl) : "—"]
         ].map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")
       : "";
-    els.qualityList.innerHTML = "";
     if (activeTab === "wells") renderWellMap();
     return;
   }
@@ -2113,7 +2091,6 @@ function render() {
     const cached = telemetryCache.has(key);
     current.telemetry = cached ? telemetryCache.get(key) : null;
     current.telemetryLoading = !cached;
-    current.quality = current.telemetry ? current.telemetry.quality : [];
     setTelemetryLoading(current.telemetryLoading);
   } else {
     setTelemetryLoading(false);
