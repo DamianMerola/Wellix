@@ -909,6 +909,7 @@ const els = {
   wellSearchFilter: document.querySelector("#well-map-search"),
   wellMap: document.querySelector("#well-map"),
   wellMapCount: document.querySelector("#well-map-count"),
+  wellMapAlertCount: document.querySelector("#well-map-alert-count strong"),
   wellMapLoading: document.querySelector("#well-map-loading"),
   sidebarAlertList: document.querySelector("#sidebar-alert-list"),
   sidebarAlertCount: document.querySelector("#sidebar-alert-count"),
@@ -1799,12 +1800,14 @@ function renderWellMap() {
     return hasVisibleAlert && matchesPumpType && matchesYacimiento && matchesSearch;
   });
   const located = filtered.filter((well) => well.map);
-  const alerted = located.filter((well) => openAlertsForWell(well.id).length > 0).length;
+  const locatedWellIds = new Set(located.map((well) => String(well.id)));
+  const mapAlerts = visibleAlerts.filter((alert) => locatedWellIds.has(String(alert.pozoId)));
+  const openAlertCount = mapAlerts.filter((alert) => ["ACTIVA", "RECONOCIDA"].includes(alert.state)).length;
   const visibleBoundaries = mapBoundaries.filter((feature) =>
     yacimientoFilter === "TODOS" || boundaryYacimientoKey(feature) === yacimientoFilter
   );
-  const count = `${filtered.length} pozos · ${located.length} georreferenciados · ${alerted} con alerta abierta · ${visibleBoundaries.length} límites`;
-  els.wellMapCount.textContent = mapBoundaryError ? `${count} · Límites no disponibles` : count;
+  els.wellMapAlertCount.textContent = String(mapAlerts.length);
+  els.wellMapCount.textContent = `${openAlertCount} abiertas · ${located.length} pozos en el mapa${mapBoundaryError ? " · Mapa incompleto" : ""}`;
   els.wellMapLoading.hidden = !mapLoading;
   els.wellMap.setAttribute("aria-busy", String(mapLoading));
   els.wellMap.setAttribute(
