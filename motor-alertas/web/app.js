@@ -1810,7 +1810,6 @@ function renderWellMap() {
     `${wellMapViewBox.x} ${wellMapViewBox.y} ${wellMapViewBox.width} ${wellMapViewBox.height}`
   );
   const annotationScale = wellMapViewBox.width / WELL_MAP_VIEWBOX.width;
-  const showWellLabels = annotationScale <= 1 / 6 || Boolean(search);
   const showPampaLabels = wellMapViewBox.width < WELL_MAP_VIEWBOX.width * 0.5;
 
   const background = `
@@ -1857,6 +1856,59 @@ function renderWellMap() {
       </g>
     `;
   }).join("");
+  const markerPoints = located.map((well) => {
+    const [x, y] = project(well.map);
+    return { id: String(well.id), x, y };
+  });
+  const labelBoxes = [];
+  const labelDirections = [
+    { dx: 11, dy: -10, anchor: "start" },
+    { dx: 11, dy: 18, anchor: "start" },
+    { dx: -11, dy: -10, anchor: "end" },
+    { dx: -11, dy: 18, anchor: "end" },
+    { dx: 0, dy: -16, anchor: "middle" },
+    { dx: 0, dy: 24, anchor: "middle" },
+  ];
+  const placeWellLabel = (well, cx, cy) => {
+    const fontSize = 13 * annotationScale;
+    const textWidth = Math.max(fontSize * 1.5, well.name.length * fontSize * 0.62);
+    const textHeight = fontSize * 1.25;
+    const gap = 4 * annotationScale;
+    for (const spread of [1, 1.5, 2, 2.5]) {
+      for (const direction of labelDirections) {
+        const x = cx + direction.dx * annotationScale * spread;
+        const y = cy + direction.dy * annotationScale * spread;
+        const left = direction.anchor === "end" ? x - textWidth
+          : direction.anchor === "middle" ? x - textWidth / 2
+            : x;
+        const box = { left, right: left + textWidth, top: y - fontSize, bottom: y + textHeight * 0.2 };
+        const insideMap = box.left >= 0 && box.right <= 1200 && box.top >= 0 && box.bottom <= 700;
+        const overlapsLabel = labelBoxes.some((placed) =>
+          box.left < placed.right + gap && box.right + gap > placed.left
+          && box.top < placed.bottom + gap && box.bottom + gap > placed.top
+        );
+        const markerRadius = 9 * annotationScale;
+        const overlapsMarker = markerPoints.some((marker) =>
+          marker.id !== String(well.id)
+          && marker.x + markerRadius > box.left && marker.x - markerRadius < box.right
+          && marker.y + markerRadius > box.top && marker.y - markerRadius < box.bottom
+        );
+        if (insideMap && !overlapsLabel && !overlapsMarker) {
+          labelBoxes.push(box);
+          return { x, y, anchor: direction.anchor, fontSize };
+        }
+      }
+    }
+
+    const direction = labelDirections[0];
+    const x = cx + direction.dx * annotationScale;
+    const y = cy + direction.dy * annotationScale;
+    const left = direction.anchor === "end" ? x - textWidth
+      : direction.anchor === "middle" ? x - textWidth / 2
+        : x;
+    labelBoxes.push({ left, right: left + textWidth, top: y - fontSize, bottom: y + textHeight * 0.2 });
+    return { x, y, anchor: direction.anchor, fontSize };
+  };
   const markers = located.map((well) => {
     const [cx, cy] = project(well.map);
     const state = mapWellState(well);
@@ -1867,9 +1919,8 @@ function renderWellMap() {
     const [longitude, latitude] = well.map;
     const description = `Pozo: ${well.name}\nLatitud: ${fmtNum(latitude, 6)}\nLongitud: ${fmtNum(longitude, 6)}\n${alertText}`;
     const selected = well.id === selectedWellId;
-    const label = selected || showWellLabels
-      ? `<text x="${(cx + 11 * annotationScale).toFixed(1)}" y="${(cy - 10 * annotationScale).toFixed(1)}" class="well-map-label" style="font-size:${(13 * annotationScale).toFixed(2)}px">${escapeHtml(well.name)}</text>`
-      : "";
+    const labelPosition = placeWellLabel(well, cx, cy);
+    const label = `<text x="${labelPosition.x.toFixed(1)}" y="${labelPosition.y.toFixed(1)}" text-anchor="${labelPosition.anchor}" class="well-map-label" style="font-size:${labelPosition.fontSize.toFixed(2)}px">${escapeHtml(well.name)}</text>`;
     return `
       <g class="well-map-marker ${state} ${selected ? "selected" : ""}" data-well-id="${escapeHtml(well.id)}"
          tabindex="0" role="button" aria-label="${escapeHtml(description)}">
