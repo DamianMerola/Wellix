@@ -1811,7 +1811,6 @@ function renderWellMap() {
   );
   const annotationScale = wellMapViewBox.width / WELL_MAP_VIEWBOX.width;
   const showWellLabels = annotationScale <= 1 / 6 || Boolean(search);
-  const showMineLabels = wellMapViewBox.width < WELL_MAP_VIEWBOX.width * 0.5;
   const showPampaLabels = wellMapViewBox.width < WELL_MAP_VIEWBOX.width * 0.5;
 
   const background = `
@@ -1844,8 +1843,8 @@ function renderWellMap() {
       return `${index ? "L" : "M"} ${x.toFixed(1)} ${y.toFixed(1)}`;
     }).join(" ") + " Z").join(" ");
     const [labelX, labelY] = project(getRingCentroid(feature.geometry.coordinates[0]));
-    const labelSize = (kind === "mine" || kind === "pampa" ? 10 : 12) * annotationScale;
-    const showBoundaryLabel = kind === "mine" ? showMineLabels : kind === "pampa" ? showPampaLabels : true;
+    const labelSize = (kind === "pampa" ? 10 : 12) * annotationScale;
+    const showBoundaryLabel = kind !== "mine" && kind !== "cateo" && (kind !== "pampa" || showPampaLabels);
     const label = showBoundaryLabel
       ? `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" class="well-map-boundary-label ${kind}" style="font-size:${labelSize.toFixed(2)}px">${escapeHtml(name)}</text>`
       : "";

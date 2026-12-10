@@ -1622,27 +1622,6 @@ th {
   background: #e0a51c;
 }
 
-.well-map-key.clear {
-  background: var(--green);
-}
-
-.well-map-key.boundary-cateo,
-.well-map-key.boundary-mine {
-  width: 16px;
-  height: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
-
-.well-map-key.boundary-cateo {
-  border-top: 2px solid #477f99;
-}
-
-.well-map-key.boundary-mine {
-  border-top: 2px solid #b67a23;
-}
-
 .well-map-canvas {
   position: relative;
   background: #edf3ee;
@@ -1729,11 +1708,6 @@ th {
   stroke: rgba(255, 255, 255, .92);
   stroke-width: 3.5px;
   vector-effect: non-scaling-stroke;
-}
-
-.well-map-boundary-label.mine {
-  fill: #875717;
-  font-size: 10px;
 }
 
 .well-map-boundary-label.pampa {
