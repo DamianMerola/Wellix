@@ -1536,6 +1536,20 @@ th {
   padding: 14px 18px;
 }
 
+.well-map-yacimiento-filter {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.well-map-yacimiento-filter > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .well-map-filter-copy {
   display: grid;
   gap: 4px;

@@ -218,6 +218,7 @@ let severityFilter = "TODAS";
 let stateFilter = "TODOS";
 let showCommunicationAlerts = false;
 let pumpTypeFilter = "";
+let yacimientoFilter = "TODOS";
 let chartExpanded = false;
 const MAX_TELEMETRY_PERIOD_HOURS = 30 * 24;
 let telemetryPeriodHours = 24;
@@ -482,6 +483,7 @@ function mapApiWell(well) {
     uwi: attrs.uwi || well.id_pozo,
     cateo: String(attrs.cateo || "").trim() || "Sin cateo",
     area: attrs.area || "-",
+    field: attrs.yacimiento || "",
     system: normalizePumpType(well.sistema),
     status: attrs.estado || "-",
     grossOil: num(attrs.bruta_petroleo),
@@ -499,6 +501,21 @@ function normalizePumpType(value) {
   return system;
 }
 
+function yacimientoKey(well) {
+  const field = normalizeMapSearch(well.field || well.yacimiento || "");
+  const area = normalizeMapSearch(well.area || "");
+  if (field.includes("PAMPA") || field.includes("GUITARRA") || area.includes("PAMPA")) return "PAMPA";
+  if (field.includes("DIADEMA") || area === "DA") return "DIADEMA";
+  if (field.includes("KM") || area === "KM") return "KM20";
+  return "OTROS";
+}
+
+function boundaryYacimientoKey(feature) {
+  if (feature.properties?.kind === "pampa") return "PAMPA";
+  if (feature.properties?.kind === "mine") return "KM20";
+  return "DIADEMA";
+}
+
 function mapPampaWell(feature) {
   const properties = feature.properties || {};
   const [lon, lat] = feature.geometry.coordinates;
@@ -509,6 +526,7 @@ function mapPampaWell(feature) {
     uwi: String(properties.uwi || id),
     cateo: String(properties.cateo || properties.yacimiento || "").trim() || "Sin cateo",
     area: properties.area || "-",
+    field: String(properties.yacimiento || ""),
     system: normalizePumpType(properties.sistema),
     status: properties.estado || "-",
     grossOil: num(properties.bruta_petroleo),
@@ -528,6 +546,7 @@ function wellsFromAlerts(items) {
       uwi: alert.well.uwi,
       cateo: alert.well.cateo || "Sin cateo",
       area: alert.well.area,
+      field: alert.well.field || "",
       system: alert.system,
       status: alert.well.status,
       grossOil: alert.well.grossOil,
@@ -893,6 +912,7 @@ const els = {
   alertPeriodTo: document.querySelector("#alert-period-to"),
   alertPeriodError: document.querySelector("#alert-period-error"),
   pumpTypeFilter: document.querySelector("#pump-type-filter"),
+  yacimientoFilterButtons: document.querySelector("#yacimiento-filter-buttons"),
   wellSearchFilter: document.querySelector("#well-map-search"),
   wellMap: document.querySelector("#well-map"),
   wellMapCount: document.querySelector("#well-map-count"),
@@ -1794,13 +1814,16 @@ function renderWellMap() {
   const filtered = [...mapWellsById.values()].filter((well) => {
     const hasVisibleAlert = visibleAlertWellIds.has(String(well.id));
     const matchesPumpType = !pumpType || normalizePumpType(well.system) === pumpType;
+    const matchesYacimiento = yacimientoFilter === "TODOS" || yacimientoKey(well) === yacimientoFilter;
     const matchesSearch = !search || [well.name, well.id, well.uwi]
       .some((value) => normalizeMapSearch(value).includes(search));
-    return hasVisibleAlert && matchesPumpType && matchesSearch;
+    return hasVisibleAlert && matchesPumpType && matchesYacimiento && matchesSearch;
   });
   const located = filtered.filter((well) => well.map);
   const alerted = located.filter((well) => openAlertsForWell(well.id).length > 0).length;
-  const visibleBoundaries = mapBoundaries;
+  const visibleBoundaries = mapBoundaries.filter((feature) =>
+    yacimientoFilter === "TODOS" || boundaryYacimientoKey(feature) === yacimientoFilter
+  );
   const count = `${filtered.length} pozos · ${located.length} georreferenciados · ${alerted} con alerta abierta · ${visibleBoundaries.length} límites`;
   els.wellMapCount.textContent = mapBoundaryError ? `${count} · Límites no disponibles` : count;
   els.wellMapLoading.hidden = !mapLoading;
@@ -2127,6 +2150,15 @@ els.backToMap.addEventListener("click", () => {
 });
 
 els.pumpTypeFilter.addEventListener("change", resetWellMapZoom);
+els.yacimientoFilterButtons.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-yacimiento-filter]");
+  if (!button) return;
+  yacimientoFilter = button.dataset.yacimientoFilter;
+  els.yacimientoFilterButtons.querySelectorAll("[data-yacimiento-filter]").forEach((option) => {
+    option.setAttribute("aria-pressed", String(option === button));
+  });
+  resetWellMapZoom();
+});
 els.wellSearchFilter.addEventListener("input", resetWellMapZoom);
 els.wellMap.addEventListener("wheel", (event) => {
   if (Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;

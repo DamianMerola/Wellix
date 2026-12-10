@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Wellix | Alertas de pozos</title>
-    <link rel="stylesheet" href="styles.css?v=63">
+    <link rel="stylesheet" href="styles.css?v=64">
   </head>
   <body>
     <div class="app-shell">
@@ -275,7 +275,7 @@
           <section class="panel well-map-filters">
             <div class="well-map-filter-copy">
               <strong>Buscar y filtrar pozos</strong>
-              <span>Solo se muestran pozos con alertas visibles. Busca por pozo y filtra por tipo de bomba.</span>
+              <span>Solo se muestran pozos con alertas visibles. Elige un yacimiento para enfocarlo; Todos muestra los tres. También puedes buscar por pozo o filtrar por tipo de bomba.</span>
             </div>
             <label class="filter-select-group well-map-search-group" for="well-map-search">
               Buscar pozo
@@ -292,6 +292,15 @@
                 <option value="SIN_CLASIFICAR">Sin clasificar</option>
               </select>
             </label>
+            <div class="well-map-yacimiento-filter">
+              <span>Yacimiento</span>
+              <div id="yacimiento-filter-buttons" class="segmented" role="group" aria-label="Seleccionar yacimiento">
+                <button type="button" data-yacimiento-filter="TODOS" aria-pressed="true">Todos</button>
+                <button type="button" data-yacimiento-filter="DIADEMA" aria-pressed="false">Diadema</button>
+                <button type="button" data-yacimiento-filter="KM20" aria-pressed="false">Minas KM20</button>
+                <button type="button" data-yacimiento-filter="PAMPA" aria-pressed="false">Pampa del Castillo - La Guitarra</button>
+              </div>
+            </div>
           </section>
 
           <section class="panel well-map-panel">
@@ -370,6 +379,6 @@
     </div>
 
     <div id="live-region" class="sr-only" aria-live="polite"></div>
-    <script src="app.js?v=77"></script>
+    <script src="app.js?v=78"></script>
   </body>
 </html>
