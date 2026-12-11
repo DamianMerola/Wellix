@@ -102,6 +102,10 @@ select {
   border-radius: 8px;
 }
 
+.nav-link[hidden] {
+  display: none;
+}
+
 .nav-link.active,
 .nav-link:hover {
   color: #ffffff;
