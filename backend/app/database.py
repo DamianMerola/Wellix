@@ -6,8 +6,19 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import URL
 
 
-# Cargar configuración local (siempre backend/.env, sin importar desde dónde se ejecute)
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+# Cargar configuración según el entorno
+env_file = os.getenv("APP_ENV_FILE")
+
+if env_file:
+    # Producción: archivo externo al release
+    load_dotenv(env_file, override=False)
+else:
+    # Desarrollo: archivo .env del backend
+    load_dotenv(
+        Path(__file__).resolve().parents[1] / ".env",
+        override=False
+    )
+
 
 
 DB_SERVER = os.getenv("DB_SERVER")
