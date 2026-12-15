@@ -11,11 +11,20 @@ pr:
 pool:
   name: WellixPool
 
-variables:
-  appRoot: 'C:\inetpub\wellix'
-  pythonExe: 'C:\Python\Python314\python.exe'
-  serviceName: 'WellixBackend'
-  healthUrl: 'http://127.0.0.1:8000/api/health'
+  variables:
+- group: SQLServer-Test
+
+- name: appRoot
+  value: 'C:\inetpub\wellix'
+
+- name: pythonExe
+  value: 'C:\Python\Python314\python.exe'
+
+- name: serviceName
+  value: 'WellixBackend'
+
+- name: healthUrl
+  value: 'http://127.0.0.1:8000/api/health'
 
 stages:
 - stage: Build
