@@ -1,0 +1,237 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  name: Default
+
+variables:
+  appRoot: 'C:\inetpub\wellix'
+  pythonExe: 'C:\Python\Python314\python.exe'
+  backendService: 'WellixBackend'
+
+stages:
+
+# ========================================
+# BUILD
+# ========================================
+- stage: Build
+  displayName: 'Build React y Python'
+  jobs:
+  - job: BuildApp
+    steps:
+    - checkout: self
+
+    - task: UseNode@1
+      displayName: 'Preparar Node.js'
+      inputs:
+        version: '26.x'
+
+    - powershell: |
+        $ErrorActionPreference = "Stop"
+        Set-Location "$(Build.SourcesDirectory)\frontend"
+
+        npm ci
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error instalando dependencias React"
+        }
+
+        npm run build
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error compilando React"
+        }
+      displayName: 'Compilar frontend'
+
+    - powershell: |
+        $ErrorActionPreference = "Stop"
+        $python = "$(pythonExe)"
+        $backend = "$(Build.SourcesDirectory)\backend"
+
+        & $python -m compileall -q "$backend\app"
+
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error de sintaxis Python"
+        }
+      displayName: 'Validar sintaxis Python'
+
+    - powershell: |
+        $ErrorActionPreference = "Stop"
+
+        $source = "$(Build.SourcesDirectory)"
+        $target = "$(Build.ArtifactStagingDirectory)\package"
+
+        New-Item -ItemType Directory -Force `
+          -Path "$target\frontend", "$target\backend" |
+          Out-Null
+
+        Copy-Item "$source\frontend\dist\*" `
+          "$target\frontend" -Recurse -Force
+
+        Copy-Item "$source\deploy\web.config" `
+          "$target\frontend\web.config" -Force
+
+        robocopy "$source\backend" "$target\backend" `
+          /E /XD .venv __pycache__ .pytest_cache `
+          /XF *.pyc .env
+
+        if ($LASTEXITCODE -ge 8) {
+          throw "Error preparando backend"
+        }
+      displayName: 'Preparar paquete'
+
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publicar artefacto'
+      inputs:
+        targetPath: '$(Build.ArtifactStagingDirectory)\package'
+        artifactName: 'Wellix'
+
+# ========================================
+# TEST
+# ========================================
+- stage: Test
+  displayName: 'Pruebas automatizadas'
+  dependsOn: Build
+  jobs:
+  - job: TestApp
+    steps:
+    - checkout: self
+
+    - task: UseNode@1
+      inputs:
+        version: '26.x'
+
+    - powershell: |
+        $ErrorActionPreference = "Stop"
+
+        Set-Location "$(Build.SourcesDirectory)\frontend"
+
+        npm ci
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error instalando dependencias"
+        }
+
+        npm run test -- --run
+        if ($LASTEXITCODE -ne 0) {
+          throw "Fallaron las pruebas React"
+        }
+      displayName: 'Tests React'
+
+    - powershell: |
+        $ErrorActionPreference = "Stop"
+
+        $python = "$(pythonExe)"
+        $backend = "$(Build.SourcesDirectory)\backend"
+        $venv = "$(Agent.TempDirectory)\venv-test"
+
+        & $python -m venv $venv
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error creando entorno virtual"
+        }
+
+        $testPython = "$venv\Scripts\python.exe"
+
+        & $testPython -m pip install `
+          -r "$backend\requirements.txt" pytest
+
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error instalando dependencias Python"
+        }
+
+        Set-Location $backend
+
+        & $testPython -m pytest tests -v
+
+        if ($LASTEXITCODE -ne 0) {
+          throw "Fallaron las pruebas Python"
+        }
+      displayName: 'Tests FastAPI'
+
+# ========================================
+# DEPLOY
+# ========================================
+- stage: Deploy
+  displayName: 'Deploy IIS'
+  dependsOn: Test
+  condition: >
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main')
+    )
+
+  jobs:
+  - deployment: DeployApp
+    displayName: 'Publicar aplicación'
+    environment: 'Produccion-IIS'
+
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: Wellix
+
+          - powershell: |
+              $ErrorActionPreference = "Stop"
+
+              $source = "$(Pipeline.Workspace)\Wellix"
+              $root = "$(appRoot)"
+              $service = "$(backendService)"
+
+              if (!(Test-Path "$source\frontend\index.html")) {
+                throw "Falta frontend compilado"
+              }
+
+              if (!(Test-Path "$source\backend\requirements.txt")) {
+                throw "Falta requirements.txt"
+              }
+
+              Write-Host "Deteniendo backend"
+              Stop-Service $service -ErrorAction Stop
+
+              try {
+                Write-Host "Publicando frontend"
+
+                robocopy "$source\frontend" "$root\frontend" /MIR
+
+                if ($LASTEXITCODE -ge 8) {
+                  throw "Error copiando frontend"
+                }
+
+                Write-Host "Publicando backend"
+
+                robocopy "$source\backend" "$root\backend" `
+                  /E /XD .venv __pycache__ `
+                  /XF .env
+
+                if ($LASTEXITCODE -ge 8) {
+                  throw "Error copiando backend"
+                }
+
+                Write-Host "Actualizando dependencias Python"
+
+                & "$root\backend\.venv\Scripts\python.exe" `
+                  -m pip install `
+                  -r "$root\backend\requirements.txt"
+
+                if ($LASTEXITCODE -ne 0) {
+                  throw "Error instalando dependencias"
+                }
+              }
+              finally {
+                Write-Host "Iniciando backend"
+                Start-Service $service
+              }
+
+              Start-Sleep -Seconds 5
+
+              $response = Invoke-WebRequest `
+                -Uri "http://127.0.0.1:8000/api/health" `
+                -TimeoutSec 15
+
+              if ($response.StatusCode -ne 200) {
+                throw "Backend no saludable"
+              }
+
+              Write-Host "Deploy completado"
+            displayName: 'Publicar React y FastAPI'
