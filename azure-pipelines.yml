@@ -24,7 +24,7 @@ variables:
   value: 'WellixBackend'
 
 - name: healthUrl
-  value: 'http://127.0.0.1:8000/api/health'
+  value: 'http://127.0.0.1:8000/health'
 
 stages:
 - stage: Build
