@@ -92,17 +92,30 @@ stages:
         $global:LASTEXITCODE = 0
       displayName: 'Validar frontend React'
     - powershell: |
-        $ErrorActionPreference = 'Stop'
-        $backend = '$(Build.SourcesDirectory)\backend'
-        $venv = '$(Agent.TempDirectory)\test-$(Build.BuildId)'
-        & '$(pythonExe)' -m venv $venv
-        if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear venv' }
+        $ErrorActionPreference = "Stop"
+        $source = "$(Build.SourcesDirectory)"
+        $backend = "$source\backend"
+        $venv = "$(Agent.TempDirectory)\test-$(Build.BuildId)"
+        Write-Host "Creando entorno virtual Python"
+        & "$(pythonExe)" -m venv $venv
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error creando entorno virtual"
+        }
         $py = "$venv\Scripts\python.exe"
+        Write-Host "Instalando dependencias"
         & $py -m pip install -r "$backend\requirements-dev.txt"
-        if ($LASTEXITCODE -ne 0) { throw 'Instalacion de dependencias fallo' }
-        Set-Location $backend
-        & $py -m pytest tests/test_abm.py -v --junitxml='$(Agent.TempDirectory)\pytest-results.xml'
-        if ($LASTEXITCODE -ne 0) { throw 'test_abm.py fallo' }
+        if ($LASTEXITCODE -ne 0) {
+          throw "Error instalando dependencias"
+        }
+        Write-Host "Configurando PYTHONPATH"
+        $env:PYTHONPATH = $source
+        Write-Host "Ejecutando pruebas FastAPI"
+        Set-Location $source
+        & $py -m pytest backend/tests/test_abm.py -v --junitxml="$(Agent.TempDirectory)\pytest-results.xml"
+        if ($LASTEXITCODE -ne 0) {
+          throw "Fallaron las pruebas FastAPI"
+        }
+        $global:LASTEXITCODE = 0
       displayName: 'Tests FastAPI contra SQL de pruebas'
       env:
         DB_SERVER: $(TEST_DB_SERVER)
