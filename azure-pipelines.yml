@@ -65,7 +65,7 @@ stages:
         Write-Host "Empaquetado completado correctamente"
         $global:LASTEXITCODE = 0
       displayName: 'Empaquetar frontend y backend'
-  - publish: '$(Build.ArtifactStagingDirectory)\package'
+    - publish: '$(Build.ArtifactStagingDirectory)\package'
       artifact: app
 
 - stage: Test
