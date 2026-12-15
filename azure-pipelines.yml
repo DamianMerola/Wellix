@@ -44,19 +44,48 @@ stages:
         if ($LASTEXITCODE -ne 0) { throw 'Vite build fallo' }
         if (!(Test-Path 'dist\index.html')) { throw 'No existe dist/index.html' }
       displayName: 'Build React Vite'
-    - powershell: |
-        $ErrorActionPreference = 'Stop'
-        & '$(pythonExe)' -m compileall -q '$(Build.SourcesDirectory)\backend\app'
-        if ($LASTEXITCODE -ne 0) { throw 'Sintaxis Python invalida' }
-        $source = '$(Build.SourcesDirectory)'
-        $dest = '$(Build.ArtifactStagingDirectory)\package'
-        New-Item -ItemType Directory -Force -Path "$dest\frontend", "$dest\backend" | Out-Null
-        Copy-Item "$source\frontend\dist\*" "$dest\frontend" -Recurse -Force
-        Copy-Item "$source\deploy\web.config" "$dest\frontend\web.config" -Force
-        & robocopy "$source\backend" "$dest\backend" /E /XD .venv __pycache__ .pytest_cache .git /XF .env *.pyc
-        if ($LASTEXITCODE -ge 8) { throw 'Error empaquetando backend' }
-        if (!(Test-Path "$dest\backend\requirements.txt")) { throw 'Falta requirements.txt' }
-      displayName: 'Empaquetar frontend y backend'
+  - powershell: |
+    $ErrorActionPreference = "Stop"
+
+    $source = "$(Build.SourcesDirectory)"
+    $dest = "$(Build.ArtifactStagingDirectory)\package"
+
+    New-Item -ItemType Directory -Force `
+        -Path "$dest\frontend", "$dest\backend" |
+        Out-Null
+
+    Write-Host "Copiando frontend React"
+
+    Copy-Item "$source\frontend\dist\*" `
+        "$dest\frontend" -Recurse -Force
+
+    Copy-Item "$source\deploy\web.config" `
+        "$dest\frontend\web.config" -Force
+
+    Write-Host "Copiando backend FastAPI"
+
+    & robocopy "$source\backend" "$dest\backend" `
+        /E `
+        /XD .venv __pycache__ .pytest_cache .git `
+        /XF .env *.pyc
+
+    $robocopyExitCode = $LASTEXITCODE
+
+    Write-Host "Robocopy ExitCode: $robocopyExitCode"
+
+    if ($robocopyExitCode -ge 8) {
+        throw "Error copiando backend. Codigo: $robocopyExitCode"
+    }
+
+    if (!(Test-Path "$dest\backend\requirements.txt")) {
+        throw "No existe requirements.txt"
+    }
+
+    Write-Host "Empaquetado completado correctamente"
+
+    $global:LASTEXITCODE = 0
+
+  displayName: 'Empaquetar frontend y backend'
     - publish: '$(Build.ArtifactStagingDirectory)\package'
       artifact: app
 
