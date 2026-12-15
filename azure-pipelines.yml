@@ -11,7 +11,7 @@ pr:
 pool:
   name: WellixPool
 
-  variables:
+variables:
 - group: SQLServer-Test
 
 - name: appRoot
