@@ -1,0 +1,201 @@
+trigger:
+  branches:
+    include:
+      - master
+
+pr:
+  branches:
+    include:
+      - master
+
+pool:
+  name: WellixPool
+
+variables:
+  appRoot: 'C:\inetpub\wellix'
+  pythonExe: 'C:\Python\Python314\python.exe'
+  serviceName: 'WellixBackend'
+  healthUrl: 'http://127.0.0.1:8000/api/health'
+
+stages:
+- stage: Build
+  jobs:
+  - job: Package
+    steps:
+    - checkout: self
+    - task: UseNode@1
+      inputs:
+        version: '26.x'
+    - powershell: |
+        $ErrorActionPreference = 'Stop'
+        Set-Location '$(Build.SourcesDirectory)\frontend'
+        npm ci
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci fallo' }
+        npm run build
+        if ($LASTEXITCODE -ne 0) { throw 'Vite build fallo' }
+        if (!(Test-Path 'dist\index.html')) { throw 'No existe dist/index.html' }
+      displayName: 'Build React Vite'
+    - powershell: |
+        $ErrorActionPreference = 'Stop'
+        & '$(pythonExe)' -m compileall -q '$(Build.SourcesDirectory)\backend\app'
+        if ($LASTEXITCODE -ne 0) { throw 'Sintaxis Python invalida' }
+        $source = '$(Build.SourcesDirectory)'
+        $dest = '$(Build.ArtifactStagingDirectory)\package'
+        New-Item -ItemType Directory -Force -Path "$dest\frontend", "$dest\backend" | Out-Null
+        Copy-Item "$source\frontend\dist\*" "$dest\frontend" -Recurse -Force
+        Copy-Item "$source\deploy\web.config" "$dest\frontend\web.config" -Force
+        & robocopy "$source\backend" "$dest\backend" /E /XD .venv __pycache__ .pytest_cache .git /XF .env *.pyc
+        if ($LASTEXITCODE -ge 8) { throw 'Error empaquetando backend' }
+        if (!(Test-Path "$dest\backend\requirements.txt")) { throw 'Falta requirements.txt' }
+      displayName: 'Empaquetar frontend y backend'
+    - publish: '$(Build.ArtifactStagingDirectory)\package'
+      artifact: app
+
+- stage: Test
+  dependsOn: Build
+  jobs:
+  - job: AutomatedTests
+    steps:
+    - checkout: self
+    - task: UseNode@1
+      inputs:
+        version: '26.x'
+    - powershell: |
+        $ErrorActionPreference = 'Stop'
+        Set-Location '$(Build.SourcesDirectory)\frontend'
+        npm ci
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci fallo' }
+        npm run test -- --run
+        if ($LASTEXITCODE -ne 0) { throw 'Tests React fallaron' }
+      displayName: 'Tests React (Vitest)'
+    - powershell: |
+        $ErrorActionPreference = 'Stop'
+        $backend = '$(Build.SourcesDirectory)\backend'
+        $venv = '$(Agent.TempDirectory)\test-$(Build.BuildId)'
+        & '$(pythonExe)' -m venv $venv
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear venv' }
+        $py = "$venv\Scripts\python.exe"
+        & $py -m pip install -r "$backend\requirements-dev.txt"
+        if ($LASTEXITCODE -ne 0) { throw 'Instalacion de dependencias fallo' }
+        Set-Location $backend
+        & $py -m pytest tests/test_abm.py -v --junitxml='$(Agent.TempDirectory)\pytest-results.xml'
+        if ($LASTEXITCODE -ne 0) { throw 'test_abm.py fallo' }
+      displayName: 'Tests FastAPI contra SQL de pruebas'
+      env:
+        DB_SERVER: $(TEST_DB_SERVER)
+        DB_NAME: $(TEST_DB_NAME)
+        DB_USER: $(TEST_DB_USER)
+        DB_PASSWORD: $(TEST_DB_PASSWORD)
+        DB_DRIVER: 'ODBC Driver 18 for SQL Server'
+    - task: PublishTestResults@2
+      condition: always()
+      inputs:
+        testResultsFormat: JUnit
+        testResultsFiles: '$(Agent.TempDirectory)\pytest-results.xml'
+        failTaskOnFailedTests: true
+
+- stage: Deploy
+  dependsOn: Test
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  lockBehavior: sequential
+  jobs:
+  - deployment: DeployLocalIIS
+    environment: Produccion-IIS
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: app
+          - powershell: |
+              $ErrorActionPreference = 'Stop'
+              $root = '$(appRoot)'
+              $src = '$(Pipeline.Workspace)\app'
+              $release = Join-Path $root 'releases\$(Build.BuildId)'
+              $current = Join-Path $root 'current'
+              $previous = $null
+              $switched = $false
+              $service = '$(serviceName)'
+              $health = '$(healthUrl)'
+
+              function Set-Junction([string]$link, [string]$target) {
+                if (Test-Path -LiteralPath $link) {
+                  $item = Get-Item -LiteralPath $link -Force
+                  if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    throw "Ruta $link existe y NO es junction: no se modifica"
+                  }
+                  [System.IO.Directory]::Delete($link)
+                }
+                $output = & cmd.exe /d /c "mklink /J `"$link`" `"$target`"" 2>&1
+                if ($LASTEXITCODE -ne 0) { throw "No se pudo crear junction: $output" }
+              }
+              function Assert-Healthy([string]$url) {
+                for ($i=1; $i -le 12; $i++) {
+                  try {
+                    $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5
+                    if ($r.StatusCode -eq 200) { return }
+                  } catch { Start-Sleep -Seconds 5 }
+                }
+                throw "Health check fallo: $url"
+              }
+
+              if (!(Test-Path "$src\frontend\index.html")) { throw 'Falta frontend' }
+              if (!(Test-Path "$src\backend\requirements.txt")) { throw 'Falta requirements.txt' }
+              if (!(Test-Path "$src\backend\app\main.py")) { throw 'Falta app/main.py' }
+              New-Item -ItemType Directory -Force -Path (Join-Path $root 'releases') | Out-Null
+              if (Test-Path $release) { throw "Release ya existe: $release" }
+              New-Item -ItemType Directory -Force -Path $release | Out-Null
+              Copy-Item "$src\frontend" "$release\frontend" -Recurse
+              Copy-Item "$src\backend" "$release\backend" -Recurse
+
+              # Preparar Python ANTES de detener el servicio activo.
+              & '$(pythonExe)' -m venv "$release\backend\.venv"
+              if ($LASTEXITCODE -ne 0) { throw 'venv de release fallo' }
+              & "$release\backend\.venv\Scripts\python.exe" -m pip install -r "$release\backend\requirements.txt"
+              if ($LASTEXITCODE -ne 0) { throw 'pip install de release fallo' }
+              & "$release\backend\.venv\Scripts\python.exe" -m pip check
+              if ($LASTEXITCODE -ne 0) { throw 'pip check fallo' }
+
+              if (Test-Path $current) {
+                $item = Get-Item $current -Force
+                if (-not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                  throw 'current debe ser junction, no carpeta real'
+                }
+                $previous = $item.Target
+                if ($previous -is [array]) { $previous = $previous[0] }
+                if (-not (Test-Path $previous)) { throw 'Release anterior no disponible' }
+              }
+
+              try {
+                if ($previous) {
+                  Stop-Service -Name $service -ErrorAction Stop
+                  (Get-Service $service).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+                }
+                Set-Junction $current $release
+                $switched = $true
+                Start-Service -Name $service -ErrorAction Stop
+                (Get-Service $service).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+                Assert-Healthy $health
+                $front = Invoke-WebRequest 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 10
+                if ($front.StatusCode -ne 200) { throw 'Frontend IIS no responde 200' }
+                $proxy = Invoke-WebRequest 'http://127.0.0.1:8080/api/health' -UseBasicParsing -TimeoutSec 10
+                if ($proxy.StatusCode -ne 200) { throw 'Proxy IIS no responde 200' }
+                Write-Host "Despliegue correcto: $release"
+              }
+              catch {
+                $reason = $_
+                Write-Error "Deploy fallo: $reason" -ErrorAction Continue
+                if ($switched -and $previous) {
+                  Stop-Service -Name $service -ErrorAction SilentlyContinue
+                  try { (Get-Service $service).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30)) } catch {}
+                  Set-Junction $current $previous
+                  Start-Service -Name $service -ErrorAction Stop
+                  (Get-Service $service).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+                  Assert-Healthy $health
+                  Write-Host "Rollback OK: $previous"
+                } elseif ($switched) {
+                  Write-Warning 'Primer despliegue: no existe release anterior para rollback'
+                }
+                throw "Deploy fallido: $reason"
+              }
+            displayName: 'Deploy versionado y rollback de React + FastAPI'
