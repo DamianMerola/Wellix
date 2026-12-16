@@ -60,7 +60,7 @@ connection_url = URL.create(
     query={
         "driver": DB_DRIVER,
         "Encrypt": "yes",
-        "TrustServerCertificate": "no",
+        "TrustServerCertificate": "yes",
     },
 )
 
