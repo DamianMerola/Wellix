@@ -1,0 +1,24 @@
+# Mapeo de nombres de variable en la fuente de telemetria -> id_variable del catalogo.
+# Se aplica por sistema del pozo (el mismo nombre puede ser V01 en PCP y V17 en BES).
+# Si la fuente ya usa los id del catalogo (V01, V02, ...) dejar vacio.
+# Las claves se comparan sin distinguir mayusculas/minusculas.
+#
+# PCP:
+#   frecuencia: V01
+#   torque: V02
+#   corriente: V03
+#   limite_torque: V13
+#   limite_corriente: V14
+#   setpoint_frecuencia: V44
+# BES:
+#   tension: V15
+#   corriente: V16
+#   frecuencia: V17
+#   presion_fondo: V19
+#   temp_motor: V25
+AIB:
+  carga_min: V38
+  carga_max: V39
+  carrera: V40
+  gpm: V41
+  vibracion: V42

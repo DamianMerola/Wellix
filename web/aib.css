@@ -1,0 +1,723 @@
+.aib-view {
+  display: grid;
+  gap: 14px;
+}
+
+.aib-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+}
+
+.aib-header h2,
+.aib-header p {
+  margin: 0;
+}
+
+.aib-header h2 {
+  margin-top: 3px;
+  font-size: 20px;
+}
+
+.aib-header > div:first-child > p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.aib-overline {
+  color: var(--blue);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.aib-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.aib-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.aib-refresh {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aib-refresh:hover:not(:disabled),
+.aib-pagination button:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.aib-refresh:disabled,
+.aib-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.aib-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.aib-summary-card {
+  display: grid;
+  gap: 5px;
+  min-height: 68px;
+  padding: 11px 14px;
+}
+
+.aib-summary-card span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.aib-summary-card strong {
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-summary-card:last-child strong {
+  font-size: 13px;
+}
+
+.aib-workspace {
+  display: grid;
+  grid-template-columns: minmax(158px, 0.72fr) minmax(210px, 0.96fr) minmax(0, 2.5fr);
+  align-items: stretch;
+  gap: 12px;
+  height: min(68vh, 720px);
+  min-height: 500px;
+}
+
+.aib-picker-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.aib-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 13px 9px;
+}
+
+.aib-panel-heading h3,
+.aib-panel-heading p {
+  margin: 0;
+}
+
+.aib-panel-heading h3 {
+  font-size: 14px;
+}
+
+.aib-panel-heading p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.aib-compact-search {
+  display: grid;
+  gap: 5px;
+  padding: 0 12px 10px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.aib-compact-search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.aib-battery-list,
+.aib-well-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.aib-battery-list {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 0 7px 9px;
+}
+
+.aib-battery-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aib-battery-button span {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-battery-button strong {
+  flex: 0 0 auto;
+  min-width: 24px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.aib-battery-button:hover {
+  background: var(--surface-soft);
+}
+
+.aib-battery-button.is-selected {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.aib-battery-button.is-selected strong {
+  color: var(--blue);
+}
+
+.aib-well-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.aib-well-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aib-well-option:hover {
+  background: var(--surface-soft);
+}
+
+.aib-well-option.is-selected {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.aib-well-option-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.aib-well-option-heading strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-state-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.aib-well-option-meta,
+.aib-well-option-date {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: auto;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.aib-pagination > div {
+  display: flex;
+  gap: 5px;
+}
+
+.aib-pagination button {
+  width: 28px;
+  height: 27px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aib-detail-area {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.aib-detail-panel {
+  min-width: 0;
+  padding: 14px;
+}
+
+.aib-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.aib-detail-header h2,
+.aib-detail-header p {
+  margin: 0;
+}
+
+.aib-detail-header h2 {
+  margin-top: 2px;
+  font-size: 18px;
+}
+
+.aib-detail-header p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.aib-state-badge {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.aib-detail-section {
+  padding-top: 11px;
+}
+
+.aib-detail-section h3,
+.aib-section-heading h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.aib-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aib-section-heading span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.aib-well-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0 0;
+}
+
+.aib-fact {
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+}
+
+.aib-fact dt {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-fact dd {
+  overflow: hidden;
+  margin: 3px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-measurement-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.aib-state-facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.aib-measurement-card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.aib-measurement-card span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-measurement-card strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-history-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 13px 14px 10px;
+}
+
+.aib-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aib-history-header h3,
+.aib-history-header p {
+  margin: 0;
+}
+
+.aib-history-header h3 {
+  font-size: 13px;
+}
+
+.aib-history-header p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.aib-history-header label {
+  display: grid;
+  gap: 3px;
+  min-width: 130px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.aib-history-header select {
+  min-height: 30px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 10px;
+}
+
+.aib-trend-chart {
+  display: flex;
+  align-items: center;
+  min-height: 170px;
+  margin-top: 5px;
+  overflow: hidden;
+}
+
+.aib-chart-svg {
+  display: block;
+  width: 100%;
+  height: 180px;
+  overflow: visible;
+}
+
+.aib-chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.aib-chart-axis {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.aib-chart-line {
+  fill: none;
+  stroke: var(--blue);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.aib-chart-point {
+  fill: var(--surface);
+  stroke: var(--blue);
+  stroke-width: 2;
+}
+
+.aib-chart-empty,
+.aib-empty {
+  width: 100%;
+  padding: 18px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.aib-single-reading {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 18px 10px;
+  text-align: center;
+}
+
+.aib-single-reading strong {
+  font-size: 24px;
+}
+
+.aib-single-reading span {
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.aib-single-reading small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.aib-history-footer {
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+
+.aib-history-list {
+  display: grid;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.aib-history-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 5px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aib-history-option:hover {
+  background: var(--surface-soft);
+}
+
+.aib-history-option.is-selected {
+  background: var(--blue-soft);
+}
+
+.aib-history-option > span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aib-history-option strong {
+  font-size: 10px;
+}
+
+.aib-history-option small,
+.aib-history-option-values {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aib-history-pagination {
+  min-height: 34px;
+  border-top: 0;
+}
+
+@media (max-width: 1180px) {
+  .aib-workspace {
+    grid-template-columns: minmax(160px, 0.75fr) minmax(220px, 1.1fr);
+    height: auto;
+    max-height: none;
+  }
+
+  .aib-detail-area {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: start;
+    overflow: visible;
+  }
+
+  .aib-picker-panel {
+    min-height: 390px;
+    max-height: 470px;
+  }
+
+  .aib-detail-panel,
+  .aib-history-panel {
+    min-height: 0;
+  }
+
+  .aib-state-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .aib-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .aib-header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .aib-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aib-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .aib-picker-panel {
+    min-height: 0;
+    max-height: none;
+  }
+
+  .aib-battery-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 190px;
+  }
+
+  .aib-well-list {
+    max-height: 330px;
+  }
+
+  .aib-detail-area {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .aib-well-facts,
+  .aib-measurement-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aib-history-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .aib-history-header label {
+    width: 100%;
+  }
+}

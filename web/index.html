@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wellix | Alertas de pozos</title>
+    <link rel="stylesheet" href="styles.css?v=74">
+    <link rel="stylesheet" href="aib.css?v=5">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegacion principal">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">W</div>
+          <div>
+            <strong>Wellix</strong>
+            <span>Motor de reglas</span>
+          </div>
+        </div>
+
+        <nav class="nav-list" aria-label="Secciones">
+          <a class="nav-link active" href="#wells-view" data-app-tab="wells" aria-current="page">
+            <span class="nav-dot"></span>
+            Pozos
+          </a>
+          <a class="nav-link" href="#alerts-view" data-app-tab="alerts">
+            <span class="nav-dot"></span>
+            Alertas
+          </a>
+          <a class="nav-link" href="#aib-view" data-app-tab="aib">
+            <span class="nav-dot"></span>
+            Visor RR
+          </a>
+          <a class="nav-link" href="#rules-view" data-app-tab="rules">
+            <span class="nav-dot"></span>
+            Reglas
+          </a>
+          <a class="nav-link" href="#" hidden>
+            <span class="nav-dot"></span>
+            Batch
+          </a>
+        </nav>
+
+        <button type="button" id="back-to-well-map" class="back-to-map-button sidebar-back-to-map" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 12H5m0 0 7-7m-7 7 7 7"></path>
+          </svg>
+          Volver al mapa
+        </button>
+
+        <section class="sidebar-alerts" aria-label="Acceso rapido a alertas">
+          <div class="sidebar-alerts-header">
+            <h2>Alertas</h2>
+            <span id="sidebar-alert-count" aria-live="polite">0</span>
+          </div>
+          <label class="sidebar-communication-toggle" for="show-communication-alerts">
+            <input id="show-communication-alerts" type="checkbox" checked>
+            <span>Mostrar alertas de sin comunicación</span>
+          </label>
+          <p>Período consultado</p>
+          <div id="sidebar-alert-list" class="sidebar-alert-list" role="group" aria-label="Listado completo de alertas">
+            <span class="sidebar-alert-empty">Cargando alertas...</span>
+          </div>
+        </section>
+
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <h1 id="page-title">Mapa de pozos</h1>
+            <p id="simulation-notice" class="simulation-notice" role="status" hidden></p>
+          </div>
+        </header>
+
+        <div id="alerts-view" class="app-view" hidden>
+        <article class="panel evidence-panel alert-cause-panel">
+          <div class="panel-header">
+            <h2>Condiciones disparadas</h2>
+            <span id="evidence-count" class="alert-count">0 condiciones</span>
+          </div>
+          <p id="evidence-summary" class="condition-summary" hidden></p>
+          <div id="evidence-list" class="condition-list" aria-live="polite"></div>
+        </article>
+
+        <section class="panel alert-filters" aria-label="Filtros de alertas" hidden>
+          <div class="panel-header filter-panel-header">
+            <div>
+              <h2>Filtros de alertas</h2>
+              <p>Elegí los tipos de alerta que querés ver; Ninguno deja la lista vacía.</p>
+            </div>
+            <button type="button" id="clear-filters" class="filter-reset">Restablecer filtros</button>
+          </div>
+          <div class="filter-controls">
+            <label class="filter-select-group" for="system-filter">
+              Sistema
+              <select id="system-filter">
+                <option value="TODOS">Todos</option>
+                <option value="PCP">PCP</option>
+                <option value="BES">BES</option>
+                <option value="AIB">AIB</option>
+              </select>
+            </label>
+            <label class="filter-select-group" for="severity-filter">
+              Severidad
+              <select id="severity-filter">
+                <option value="TODAS">Todas</option>
+                <option value="CRITICA">Crítica</option>
+                <option value="ALTA">Alta</option>
+                <option value="MEDIA">Media</option>
+              </select>
+            </label>
+            <label class="filter-select-group" for="state-filter">
+              Estado
+              <select id="state-filter">
+                <option value="TODOS">Todos</option>
+                <option value="ACTIVA">Activa</option>
+                <option value="RECONOCIDA">Reconocida</option>
+                <option value="RESUELTA">Resuelta</option>
+                <option value="FALSO_POSITIVO">Falso positivo</option>
+              </select>
+            </label>
+          </div>
+          <div id="selected-well-filter" class="selected-well-filter" hidden>
+            <span id="selected-well-filter-label"></span>
+            <button type="button" id="clear-selected-well">Quitar filtro</button>
+          </div>
+          <section class="type-filter" aria-label="Filtro por tipo de alerta">
+            <div class="type-filter-header">
+              <strong>Tipo de alerta</strong>
+              <span id="type-selection-count">Todos seleccionados</span>
+            </div>
+            <div id="type-options" class="type-filter-buttons" role="group" aria-label="Tipos de alerta"></div>
+          </section>
+        </section>
+
+        <section class="dashboard-grid">
+          <div class="alerts-sidebar">
+            <aside class="panel well-panel" aria-label="Detalle del pozo">
+              <div class="panel-header">
+                <h2>Datos del pozo</h2>
+                <span id="well-system" class="status-pill medium">-</span>
+              </div>
+              <section class="well-hero">
+                <strong id="well-name">-</strong>
+                <span id="well-uwi">UWI -</span>
+                <div class="well-production-grid">
+                  <div class="well-production-stat gross">
+                    <span>Producción bruta</span>
+                    <strong id="well-gross">-</strong>
+                  </div>
+                  <div class="well-production-stat net">
+                    <span>Producción neta</span>
+                    <strong id="well-net">-</strong>
+                  </div>
+                </div>
+              </section>
+              <dl id="well-details" class="well-details"></dl>
+              <details id="well-databricks-details" class="well-databricks-details" hidden>
+                <summary>Ver controles e intervenciones</summary>
+                <p id="well-databricks-status" class="well-databricks-status" role="status" aria-live="polite"></p>
+                <div id="well-databricks-content"></div>
+              </details>
+
+            </aside>
+          </div>
+
+          <section class="main-column">
+            <article class="panel alert-detail">
+              <div class="alert-detail-main">
+                <div class="selected-well-strip">
+                  <span id="selected-well-net">-</span>
+                </div>
+                <span id="selected-severity" class="status-pill high">ALTA</span>
+                <h2 id="selected-title">Seleccionar alerta</h2>
+                <p id="selected-description"></p>
+                <div class="detail-grid">
+                  <div>
+                    <span>Bomba</span>
+                    <strong id="selected-pump">-</strong>
+                  </div>
+                  <div>
+                    <span>Neta</span>
+                    <strong id="selected-net">-</strong>
+                  </div>
+                  <div>
+                    <span>Regla</span>
+                    <strong id="selected-rule">-</strong>
+                  </div>
+                  <div>
+                    <span>Ventana</span>
+                    <strong id="selected-window">-</strong>
+                  </div>
+                  <div>
+                    <span>Estado</span>
+                    <strong id="selected-state">-</strong>
+                  </div>
+                  <div>
+                    <span>Generada</span>
+                    <strong id="selected-time">-</strong>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel telemetry-panel" aria-label="Telemetria asociada a la alerta">
+              <div class="legend" aria-label="Leyenda de telemetria">
+                <span id="legend-a" class="legend-item amber">Variable A</span>
+                <span id="legend-b" class="legend-item blue">Variable B</span>
+                <span id="legend-c" class="legend-item purple">Variable C</span>
+                <span id="legend-threshold" class="legend-item red" hidden>Límite operativo</span>
+                <span id="legend-reference" class="legend-item green" hidden>Promedio previo 24 h</span>
+                <span id="legend-rule-threshold" class="legend-item red" hidden>Umbral R14</span>
+                <span id="legend-gap" class="legend-item gap" hidden>Sin telemetría</span>
+              </div>
+              <p id="chart-axis-help" class="chart-axis-help">Eje vertical: lectura de la variable de cada franja. Cada variable tiene su propia escala independiente.</p>
+              <div class="telemetry-range">
+                <label for="telemetry-range">
+                  <span>Periodo visible</span>
+                  <output id="telemetry-range-value" for="telemetry-range" aria-live="polite">24 horas</output>
+                </label>
+                <input id="telemetry-range" type="range" min="1" max="720" step="1" value="24"
+                  aria-label="Periodo de telemetria visible, entre 1 hora y 30 dias"
+                  aria-describedby="telemetry-range-bounds" disabled>
+                <div id="telemetry-range-bounds" class="telemetry-range-bounds" aria-hidden="true">
+                  <span>1 h</span>
+                  <span>30 dias</span>
+                </div>
+              </div>
+              <div class="telemetry-chart-wrap">
+                <div id="telemetry-loading" class="telemetry-loading" role="status" aria-live="polite" hidden>
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  <strong>Cargando información de telemetría</strong>
+                  <span>Consultando los datos del pozo</span>
+                </div>
+                <svg id="telemetry-chart" viewBox="0 0 900 360" role="img" aria-labelledby="chart-title chart-desc">
+                  <title id="chart-title">Telemetria del pozo seleccionado</title>
+                  <desc id="chart-desc">Series temporales numericas con la ventana donde se disparo la alerta.</desc>
+                </svg>
+              </div>
+              <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+              <div class="chart-actions telemetry-chart-actions">
+                <button type="button" id="chart-expand" class="chart-expand-button" aria-label="Ampliar gráfico" title="Ampliar gráfico" aria-expanded="false">
+                  <svg class="chart-icon chart-icon-expand" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                    <path d="m15.5 15.5 5 5"></path>
+                  </svg>
+                  <svg class="chart-icon chart-icon-close" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
+              </div>
+            </article>
+
+            <article class="panel next-action">
+              <span>Accion sugerida</span>
+              <strong id="selected-action-title">-</strong>
+              <p id="selected-action-body"></p>
+              <div class="segmented state-actions" aria-label="Cambiar estado de la alerta">
+                <button type="button" data-set-state="RECONOCIDA">Revisar</button>
+                <button type="button" data-set-state="RESUELTA">Accionar</button>
+                <button type="button" data-set-state="FALSO_POSITIVO">Falso positivo</button>
+              </div>
+            </article>
+
+            <section class="lower-grid">
+              <article class="panel history-panel">
+                <div class="panel-header">
+                  <h2>Historial y acciones</h2>
+                </div>
+                <div id="action-list" class="action-list"></div>
+              </article>
+            </section>
+          </section>
+
+        </section>
+        </div>
+
+        <section id="wells-view" class="well-map-view app-view" aria-label="Mapa de pozos">
+          <section class="panel well-map-filters">
+            <div class="well-map-filter-copy">
+              <strong>Buscar y filtrar pozos</strong>
+              <span>Solo se muestran pozos con alertas visibles. Elige un yacimiento para enfocarlo; Todos muestra los tres. También puedes buscar por pozo o filtrar por tipo de bomba.</span>
+            </div>
+            <label class="filter-select-group well-map-search-group" for="well-map-search">
+              Buscar pozo
+              <input id="well-map-search" type="search" placeholder="Nombre, ID o UWI" autocomplete="off">
+            </label>
+            <label class="filter-select-group" for="pump-type-filter">
+              Tipo de bomba
+              <select id="pump-type-filter">
+                <option value="">Todos los tipos</option>
+                <option value="PCP">PCP · Cavidad progresiva</option>
+                <option value="BES">BES · Electrosumergible</option>
+                <option value="AIB">AIB · Bombeo mecánico</option>
+                <option value="SSE">SSE · Código del maestro</option>
+                <option value="SIN_CLASIFICAR">Sin clasificar</option>
+              </select>
+            </label>
+            <div class="well-map-yacimiento-filter">
+              <span>Yacimiento</span>
+              <div id="yacimiento-filter-buttons" class="segmented" role="group" aria-label="Seleccionar yacimiento">
+                <button type="button" data-yacimiento-filter="TODOS" aria-pressed="true">Todos</button>
+                <button type="button" data-yacimiento-filter="DIADEMA" aria-pressed="false">Diadema</button>
+                <button type="button" data-yacimiento-filter="KM20" aria-pressed="false">Minas KM20</button>
+                <button type="button" data-yacimiento-filter="PAMPA" aria-pressed="false">Pampa del Castillo - La Guitarra</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel well-map-panel">
+            <div class="well-map-header">
+              <div class="well-map-heading">
+                <div class="well-map-title-row">
+                  <h2>Pozos</h2>
+                  <div id="well-map-alert-count" class="well-map-alert-count" aria-live="polite">
+                    <strong>0</strong>
+                    <span>alertas visibles</span>
+                  </div>
+                </div>
+                <p id="well-map-count">Pozos</p>
+              </div>
+              <div class="well-map-legend" aria-label="Leyenda de alertas">
+                <span><i class="well-map-key critical"></i>Alta / Critica</span>
+                <span><i class="well-map-key medium"></i>Media</span>
+              </div>
+            </div>
+            <div class="well-map-canvas">
+              <svg id="well-map" viewBox="0 0 1200 700" role="img" aria-label="Mapa geográfico de pozos">
+                <title>Mapa de pozos</title>
+              </svg>
+              <div id="well-map-loading" class="well-map-loading" role="status" aria-live="polite">
+                <span class="loading-spinner" aria-hidden="true"></span>
+                <strong>Cargando pozos del mapa</strong>
+                <span>Consultando información geográfica</span>
+              </div>
+            </div>
+            <p class="well-map-hint">Los nombres de los pozos aparecen junto a sus marcas. Pasa el cursor para ver sus alertas. Haz clic para abrirlo en Alertas. Usa la rueda para acercar/alejar y arrastra el mapa para desplazarte.</p>
+          </section>
+
+          <aside class="panel alert-queue" aria-label="Historial de alertas">
+            <div class="panel-header">
+              <h2>Historial de alertas</h2>
+              <span id="alert-count" class="alert-count" aria-live="polite">0</span>
+            </div>
+            <form id="alert-period-form" class="alert-period-form">
+              <label>
+                Desde
+                <input id="alert-period-from" type="datetime-local" required>
+              </label>
+              <label>
+                Hasta
+                <input id="alert-period-to" type="datetime-local" required>
+              </label>
+              <button type="submit">Consultar</button>
+              <p id="alert-period-error" role="alert"></p>
+            </form>
+            <div id="alert-list" class="alert-list" role="listbox" aria-label="Alertas disponibles"></div>
+          </aside>
+        </section>
+
+        <section id="aib-view" class="app-view aib-view" hidden aria-label="Panel de bombas AIB">
+          <header class="panel aib-header">
+            <div>
+              <span class="aib-overline">BOMBEO MECÁNICO</span>
+              <h2>Bombas AIB</h2>
+              <p>Filtrá por batería, elegí un pozo y revisá sus mediciones e historial.</p>
+            </div>
+            <div class="aib-header-actions">
+              <p id="aib-status" class="aib-status" role="status" aria-live="polite">Seleccioná AIB para cargar el inventario.</p>
+              <button id="aib-refresh" class="aib-refresh" type="button">Actualizar</button>
+            </div>
+          </header>
+
+          <section class="aib-summary" aria-label="Resumen del inventario AIB">
+            <article class="panel aib-summary-card">
+              <span>Pozos BME</span>
+              <strong id="aib-total-wells">—</strong>
+            </article>
+            <article class="panel aib-summary-card">
+              <span>Con dinamometría</span>
+              <strong id="aib-wells-with-data">—</strong>
+            </article>
+            <article class="panel aib-summary-card">
+              <span>Baterías</span>
+              <strong id="aib-battery-count">—</strong>
+            </article>
+            <article class="panel aib-summary-card">
+              <span>Último registro</span>
+              <strong id="aib-last-measurement">—</strong>
+            </article>
+          </section>
+
+          <section class="aib-workspace">
+            <aside class="panel aib-picker-panel aib-battery-panel" aria-label="Seleccionar batería">
+              <div class="aib-panel-heading">
+                <div>
+                  <h3>Baterías</h3>
+                  <p>Acotá la búsqueda</p>
+                </div>
+              </div>
+              <label class="aib-compact-search" for="aib-battery-search">
+                <span>Buscar batería</span>
+                <input id="aib-battery-search" type="search" placeholder="Nombre de batería" autocomplete="off">
+              </label>
+              <div id="aib-battery-list" class="aib-battery-list"></div>
+            </aside>
+
+            <section class="panel aib-picker-panel aib-wells-panel" aria-label="Seleccionar pozo">
+              <div class="aib-panel-heading">
+                <div>
+                  <h3>Pozos</h3>
+                  <p id="aib-filtered-count">Cargando inventario…</p>
+                </div>
+              </div>
+              <label class="aib-compact-search" for="aib-search">
+                <span>Buscar pozo</span>
+                <input id="aib-search" type="search" placeholder="Nombre, identificador o yacimiento" autocomplete="off">
+              </label>
+              <div id="aib-wells-list" class="aib-well-list"></div>
+              <div class="aib-pagination">
+                <span id="aib-well-page-status">—</span>
+                <div>
+                  <button id="aib-well-previous" type="button" aria-label="Pozos anteriores">‹</button>
+                  <button id="aib-well-next" type="button" aria-label="Pozos siguientes">›</button>
+                </div>
+              </div>
+            </section>
+
+            <div class="aib-detail-area">
+              <article class="panel aib-detail-panel" aria-label="Detalle de bomba AIB">
+                <div class="aib-detail-header">
+                  <div>
+                    <span class="aib-overline">POZO SELECCIONADO</span>
+                    <h2 id="aib-detail-title">Seleccioná un pozo</h2>
+                    <p id="aib-detail-subtitle">Elegí una batería o buscá por nombre para ver el detalle.</p>
+                  </div>
+                  <span id="aib-detail-state" class="aib-state-badge"></span>
+                </div>
+                <section class="aib-detail-section">
+                  <h3>Datos del pozo</h3>
+                  <dl id="aib-well-facts" class="aib-well-facts"></dl>
+                </section>
+                <section class="aib-detail-section">
+                  <h3>Estado AIB</h3>
+                  <div id="aib-aib-state" class="aib-measurement-facts aib-state-facts"></div>
+                </section>
+                <section class="aib-detail-section">
+                  <div class="aib-section-heading">
+                    <h3>Datos de medición</h3>
+                    <span>Registro seleccionado</span>
+                  </div>
+                  <div id="aib-measurement-facts" class="aib-measurement-facts"></div>
+                </section>
+              </article>
+
+              <section class="panel aib-history-panel" aria-label="Historial y tendencia">
+                <div class="aib-history-header">
+                  <div>
+                    <h3>Historial de dinamometría</h3>
+                    <p id="aib-history-status" role="status" aria-live="polite"></p>
+                  </div>
+                  <label for="aib-chart-metric">
+                    Tendencia
+                    <select id="aib-chart-metric">
+                      <option value="velocidad_gpm">Velocidad</option>
+                      <option value="carga_maxima_lbs">Carga máxima</option>
+                      <option value="carga_minima_lbs">Carga mínima</option>
+                      <option value="torque_pct">Torque</option>
+                      <option value="caudal_m3_d">Caudal</option>
+                    </select>
+                  </label>
+                </div>
+                <div id="aib-trend-chart" class="aib-trend-chart"></div>
+                <div class="aib-history-footer">
+                  <div id="aib-history-list" class="aib-history-list"></div>
+                  <div class="aib-pagination aib-history-pagination">
+                    <span id="aib-history-page-status">—</span>
+                    <div>
+                      <button id="aib-history-previous" type="button" aria-label="Mediciones anteriores">‹</button>
+                      <button id="aib-history-next" type="button" aria-label="Mediciones siguientes">›</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
+        </section>
+
+        <section id="rules-view" class="app-view" hidden aria-label="Reglas">
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Reglas</h2>
+                <p>Estado de cada regla y su configuración actual para la evaluación.</p>
+              </div>
+              <span id="rules-count" class="alert-count">-</span>
+            </div>
+            <p id="rules-status" class="rules-status" aria-live="polite">Seleccioná Reglas para cargar el listado.</p>
+            <div class="table-wrap">
+              <table class="rules-table">
+                <thead>
+                  <tr>
+                    <th>Regla</th>
+                    <th>Sistemas</th>
+                    <th>Condición</th>
+                    <th>Ventana</th>
+                    <th>Severidad</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="rules-list"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <div id="live-region" class="sr-only" aria-live="polite"></div>
+    <script src="aib.js?v=5"></script>
+    <script src="app.js?v=91"></script>
+  </body>
+</html>
