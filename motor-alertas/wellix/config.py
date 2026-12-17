@@ -29,6 +29,18 @@ def _env(clave: str, defecto: Optional[str] = None) -> Optional[str]:
     return v if v not in (None, "") else defecto
 
 
+def _env_bool(clave: str, defecto: bool) -> bool:
+    valor = _env(clave)
+    if valor is None:
+        return defecto
+    valor = valor.strip().lower()
+    if valor in {"1", "true", "yes", "si", "sí"}:
+        return True
+    if valor in {"0", "false", "no"}:
+        return False
+    raise ValueError(f"{clave} debe ser true o false")
+
+
 @dataclass
 class Settings:
     # Conexion Databricks SQL Warehouse
@@ -78,6 +90,14 @@ class Settings:
     ruta_excel: Path = RAIZ / "catalogo" / "Modelo_Datos_Motor_Reglas.xlsx"
     ruta_parametros: Path = RAIZ / "config" / "parametros_reglas.yaml"
     origen_catalogo: str = "excel"  # "excel" o "db"
+    smtp_host: Optional[str] = None
+    smtp_port: int = 587
+    smtp_starttls: bool = True
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    email_from: Optional[str] = None
+    email_to: Optional[str] = None
+    web_url: str = "http://vlargis03.grupocapsa.net/Wellix/"
 
     def tabla(self, nombre: str) -> str:
         return f"{self.catalogo}.{self.esquema}.{nombre}"
@@ -134,9 +154,22 @@ class Settings:
             "sql_esquema": "WELLIX_SQL_ESQUEMA",
             "bes_sql_database": "WELLIX_BES_SQL_DATABASE",
             "bes_tabla": "WELLIX_BES_TABLA",
+            "smtp_host": "WELLIX_SMTP_HOST",
+            "smtp_user": "WELLIX_SMTP_USER",
+            "smtp_password": "WELLIX_SMTP_PASSWORD",
+            "email_from": "WELLIX_EMAIL_FROM",
+            "email_to": "WELLIX_EMAIL_TO",
+            "web_url": "WELLIX_WEB_URL",
         }
         for attr, clave in mapa.items():
             setattr(s, attr, _env(clave, getattr(s, attr)))
+        try:
+            s.smtp_port = int(_env("WELLIX_SMTP_PORT", str(s.smtp_port)))
+        except ValueError as exc:
+            raise ValueError("WELLIX_SMTP_PORT debe ser un entero") from exc
+        if not 1 <= s.smtp_port <= 65535:
+            raise ValueError("WELLIX_SMTP_PORT debe estar entre 1 y 65535")
+        s.smtp_starttls = _env_bool("WELLIX_SMTP_STARTTLS", s.smtp_starttls)
         if s.fecha_simulada:
             if s.backend == "sqlserver" and not (s.sql_database or "").lower().endswith("_dv"):
                 raise ValueError("WELLIX_FECHA_SIMULADA solo se permite con una base SQL Server de desarrollo (*_dv)")

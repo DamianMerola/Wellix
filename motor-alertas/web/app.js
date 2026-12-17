@@ -193,6 +193,9 @@ mockAlerts.forEach((alert) => {
 
 const API_BASE = "api";
 const WELLIX_ASSET_BASE = new URL(".", document.currentScript.src);
+const emailAlertParams = new URLSearchParams(window.location.search);
+const emailAlertId = emailAlertParams.get("alerta");
+const emailAlertDate = emailAlertParams.get("fecha");
 const WELL_MAP_VIEWBOX = { x: 0, y: 0, width: 1200, height: 700 };
 let alerts = [];
 let wells = [];
@@ -201,7 +204,7 @@ let mapBoundaries = [];
 let mapBoundaryError = null;
 let wellMapViewBox = { ...WELL_MAP_VIEWBOX };
 let wellMapDrag = null;
-let selectedId = null;
+let selectedId = emailAlertId;
 let selectedWellId = null;
 let activeTab = "wells";
 let returnToMap = false;
@@ -615,6 +618,19 @@ async function loadAlerts() {
   updateTypeFilter();
   if (!alerts.some((alert) => alert.id === selectedId)) selectedId = alerts[0] ? alerts[0].id : null;
   renderSidebarAlertList();
+  if (emailAlertId) {
+    const emailAlert = alerts.find((alert) => alert.id === emailAlertId);
+    if (emailAlert) {
+      if (isCommunicationAlert(emailAlert)) {
+        showCommunicationAlerts = true;
+        els.showCommunicationAlerts.checked = true;
+      }
+      selectedId = emailAlert.id;
+      activateTab("alerts");
+      return;
+    }
+    els.liveRegion.textContent = "No se encontró la alerta solicitada para el período indicado.";
+  }
   render();
 }
 
@@ -947,9 +963,22 @@ async function initializeDashboard() {
   } catch (error) {
     console.warn("No se pudo consultar la fecha de referencia de la API.", error);
   }
-  const periodStart = new Date(periodEnd.getTime() - 48 * 60 * 60 * 1000);
-  els.alertPeriodFrom.value = formatApiTimestamp(periodStart).slice(0, 16);
-  els.alertPeriodTo.value = formatApiTimestamp(periodEnd).slice(0, 16);
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(emailAlertDate || "");
+  const linkedDate = dateParts
+    ? new Date(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))
+    : null;
+  const validLinkedDate = linkedDate
+    && linkedDate.getFullYear() === Number(dateParts[1])
+    && linkedDate.getMonth() === Number(dateParts[2]) - 1
+    && linkedDate.getDate() === Number(dateParts[3]);
+  if (emailAlertId && validLinkedDate) {
+    els.alertPeriodFrom.value = `${emailAlertDate}T00:00`;
+    els.alertPeriodTo.value = `${emailAlertDate}T23:59`;
+  } else {
+    const periodStart = new Date(periodEnd.getTime() - 48 * 60 * 60 * 1000);
+    els.alertPeriodFrom.value = formatApiTimestamp(periodStart).slice(0, 16);
+    els.alertPeriodTo.value = formatApiTimestamp(periodEnd).slice(0, 16);
+  }
   loadAlerts();
 }
 

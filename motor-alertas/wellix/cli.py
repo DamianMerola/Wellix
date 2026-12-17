@@ -65,6 +65,7 @@ def main(argv=None) -> int:
     b.add_argument("--hasta", type=_fecha, help="Fin ventana (ISO). Default: ahora")
     b.add_argument("--pozos", nargs="*", help="Limitar a estos id_pozo")
     b.add_argument("--usuario", default="cli")
+    sub.add_parser("enviar-resumen-alertas", help="Envía el resumen diario de alertas")
     s = sub.add_parser("servir", help="Levanta la API + web")
     s.add_argument("--host", default="0.0.0.0")
     s.add_argument("--puerto", type=int, default=8000)
@@ -103,6 +104,15 @@ def main(argv=None) -> int:
         variables, reglas = cargar_catalogo_excel(settings.ruta_excel)
         repo.guardar_catalogo(variables, reglas)
         print(f"Catálogo cargado: {len(variables)} variables, {len(reglas)} reglas.")
+        return 0
+    if args.cmd == "enviar-resumen-alertas":
+        from .notificaciones import enviar_resumen_diario
+
+        resultado = enviar_resumen_diario(settings, repo)
+        print(
+            f"Resumen enviado: {resultado['alertas']} alertas agrupadas por zona, "
+            f"en {resultado['pozos']} pozos y {resultado['zonas']} zonas."
+        )
         return 0
     if args.cmd == "ejecutar-batch":
         hasta = args.hasta or settings.hasta_por_defecto()

@@ -85,6 +85,54 @@ en Databricks. `scripts\configurar_token_databricks.ps1` lo solicita con entrada
 actualiza `.env`; el token queda guardado en texto plano dentro de ese archivo local. Tras guardarlo,
 validar un batch manual antes de habilitar nuevamente la tarea.
 
+### Resumen diario de alertas por correo
+
+Wellix puede enviar a las 08:00 (hora local del servidor), todos los días, un único correo con
+las alertas cuyo evento comenzó el día calendario anterior, según `WELLIX_ZONA_HORARIA`. El correo
+agrupa las alertas solo por zona; el estado (`ACTIVA`, `RECONOCIDA` o `RESUELTA`) aparece como un
+dato informativo. Se envía también cuando no hubo alertas
+en ese período, para confirmar que el proceso se ejecutó. Las alertas `FALSO_POSITIVO` no se incluyen.
+Dentro de cada grupo, los pozos se organizan por la columna `zona` del maestro de pozos en Databricks;
+si falta ese dato, aparecen bajo `Sin zona informada`.
+El detalle es compacto: pozo, nombre del aviso, causa con lecturas, referencia y variación porcentual
+(incluye unidades cuando están disponibles en el catálogo), estado y hora. Para falta de datos o
+variable congelada, muestra el intervalo completo. En falta de comunicación, la duración combina
+el tiempo sin datos registrado al detectar la alerta con el resto del episodio; se marca como mínimo
+(`≥`) y, si sigue activa, el final corresponde a la última evaluación y puede seguir aumentando.
+Cada alerta incluye un enlace que abre Wellix en la pestaña de alertas, con la alerta seleccionada;
+las alertas de comunicación se muestran aunque el filtro normalmente las oculte. El encabezado usa
+una paleta cálida y el isotipo CAPEX junto a Wellix. No muestra código de regla ni severidad.
+
+Configurar en el `.env` local:
+
+```text
+WELLIX_SMTP_HOST=servidor-relay
+WELLIX_SMTP_PORT=587
+WELLIX_SMTP_STARTTLS=true
+WELLIX_SMTP_USER=
+WELLIX_SMTP_PASSWORD=
+WELLIX_EMAIL_FROM=wellix@empresa.com
+WELLIX_EMAIL_TO=destinatario@empresa.com
+WELLIX_WEB_URL=http://vlargis03.grupocapsa.net/Wellix/
+```
+
+`WELLIX_EMAIL_TO` admite varias direcciones separadas por coma o punto y coma. Usuario y
+contraseña SMTP son opcionales para relays autorizados por red, pero deben configurarse juntos;
+si se usa autenticación, STARTTLS debe estar habilitado. No guardar credenciales en el repositorio.
+El relay debe autorizar el remitente y el acceso desde el servidor Wellix.
+
+Probar manualmente con `python -m wellix enviar-resumen-alertas`. Para instalar la ejecución diaria:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\instalar_tarea_resumen_diario.ps1
+```
+
+La tarea se registra para la cuenta actual con inicio de sesión interactivo; la cuenta debe tener
+acceso al `.env` y al relay, y el equipo debe estar encendido a la hora de envío. Revisar
+`informes\logs\resumen_alertas_diario.log` después de la primera ejecución. Confirmar que la zona
+horaria local del servidor sea la de Buenos Aires para que el envío ocurra a las 08:00 argentinas.
+
 ### Web de prueba en la LAN
 
 `scripts\instalar_web_lan.ps1` registra la API/web como tarea al iniciar sesión, enlazada al host
