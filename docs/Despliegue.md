@@ -1,6 +1,10 @@
 # Despliegue de Wellix: de `localhost` a usuarios reales
 
-Estado a 02/12/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona, está probado y fue publicado en `develop`. El despliegue en un servidor Windows queda a cargo de Damian siguiendo `docs/Despliegue_Damian.md`.
+Estado a 18/12/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona, está probado y fue publicado en `develop`. El pipeline de Azure DevOps despliega `master` en IIS; `docs/Despliegue_Damian.md` contiene instrucciones de configuración manual e infraestructura.
+
+## Pipeline de producción
+
+El pipeline de Azure DevOps versiona los releases bajo `C:\inetpub\wellix\releases\<BuildId>` y cambia `C:\inetpub\wellix\current`. La aplicación IIS `/Wellix` debe servir `C:\inetpub\wellix\current\frontend`; el pipeline actualiza esa asignación y valida tanto la página pública como `/Wellix/configuracion/` antes de marcar el despliegue como exitoso.
 
 ## Criterio de salida
 

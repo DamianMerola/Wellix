@@ -26,6 +26,15 @@ variables:
 - name: healthUrl
   value: 'http://127.0.0.1:8000/health'
 
+- name: publicVirtualPath
+  value: '/Wellix'
+
+- name: publicInitialPhysicalPath
+  value: 'C:\inetpub\wwwroot\Wellix\dashboard-alertas'
+
+- name: publicUrl
+  value: 'https://wellix.grupocapsa.net/Wellix/'
+
 stages:
 - stage: Build
   jobs:
@@ -157,6 +166,7 @@ stages:
               $current = Join-Path $root 'current'
               $previous = $null
               $switched = $false
+              $publicMappingChanged = $false
               $service = '$(serviceName)'
               $health = '$(healthUrl)'
 
@@ -180,11 +190,55 @@ stages:
                 }
                 throw "Health check fallo: $url"
               }
+              function Get-PublicIISMapping([string]$virtualPath) {
+                Import-Module WebAdministration -ErrorAction Stop
+                $applications = @(Get-WebApplication | Where-Object { $_.Path -eq $virtualPath })
+                if ($applications.Count -gt 1) {
+                  throw "Hay más de una aplicación IIS para $virtualPath"
+                }
+                if ($applications.Count -eq 1) {
+                  $application = $applications[0]
+                  return [pscustomobject]@{
+                    Kind = 'Application'
+                    Site = $application.Site
+                    ApplicationPath = $application.Path
+                    VirtualDirectoryPath = '/'
+                    PhysicalPath = $application.PhysicalPath
+                  }
+                }
+
+                $directories = @(Get-WebVirtualDirectory | Where-Object { $_.Path -eq $virtualPath })
+                if ($directories.Count -ne 1) {
+                  throw "Se esperaba exactamente una aplicación o directorio virtual IIS para $virtualPath; encontrados: $($directories.Count)"
+                }
+                $directory = $directories[0]
+                $directoryName = $directory.Name.Trim('/')
+                if ([string]::IsNullOrWhiteSpace($directory.Application) -or [string]::IsNullOrWhiteSpace($directoryName)) {
+                  throw "La configuración IIS de $virtualPath no tiene una ruta de aplicación/directorio completa"
+                }
+                return [pscustomobject]@{
+                  Kind = 'VirtualDirectory'
+                  Site = $directory.Site
+                  ApplicationPath = $directory.Application
+                  VirtualDirectoryPath = "/$directoryName"
+                  PhysicalPath = $directory.PhysicalPath
+                }
+              }
+              function Set-PublicIISMapping([object]$mapping, [string]$physicalPath) {
+                $filter = "/system.applicationHost/sites/site[@name='$($mapping.Site)']/application[@path='$($mapping.ApplicationPath)']/virtualDirectory[@path='$($mapping.VirtualDirectoryPath)']"
+                Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $filter -Name 'physicalPath' -Value $physicalPath -ErrorAction Stop | Out-Null
+              }
 
               if (!(Test-Path "$src\frontend\index.html")) { throw 'Falta dashboard Wellix' }
               if (!(Test-Path "$src\frontend\configuracion\index.html")) { throw 'Falta frontend de Configuración' }
               if (!(Test-Path "$src\backend\requirements.txt")) { throw 'Falta requirements.txt' }
               if (!(Test-Path "$src\backend\app\main.py")) { throw 'Falta app/main.py' }
+              $publicMapping = Get-PublicIISMapping '$(publicVirtualPath)'
+              $previousPublicPath = $publicMapping.PhysicalPath
+              $currentFrontend = Join-Path $current 'frontend'
+              if (($previousPublicPath -ine '$(publicInitialPhysicalPath)') -and ($previousPublicPath -ine $currentFrontend)) {
+                throw "La ruta IIS de $(publicVirtualPath) cambió inesperadamente: $previousPublicPath"
+              }
               New-Item -ItemType Directory -Force -Path (Join-Path $root 'releases') | Out-Null
               if (Test-Path $release) { throw "Release ya existe: $release" }
               New-Item -ItemType Directory -Force -Path $release | Out-Null
@@ -225,6 +279,20 @@ stages:
                 if ($config.StatusCode -ne 200) { throw 'Configuración IIS no responde 200' }
                 $proxy = Invoke-WebRequest 'http://127.0.0.1:8080/api-config/health' -UseBasicParsing -TimeoutSec 10
                 if ($proxy.StatusCode -ne 200) { throw 'Proxy de configuración IIS no responde 200' }
+                $publicMappingChanged = $true
+                Set-PublicIISMapping $publicMapping $currentFrontend
+                $activePublicMapping = Get-PublicIISMapping '$(publicVirtualPath)'
+                if ($activePublicMapping.PhysicalPath -ine $currentFrontend) {
+                  throw "IIS no apunta al frontend del release actual: $($activePublicMapping.PhysicalPath)"
+                }
+                $publicRoot = Invoke-WebRequest -Uri "$(publicUrl)?deployment=$(Build.BuildId)" -Headers @{ 'Cache-Control' = 'no-cache'; 'Pragma' = 'no-cache' } -UseBasicParsing -TimeoutSec 15
+                if (!$publicRoot.Content.Contains('<title>Wellix | Alertas de pozos</title>')) {
+                  throw 'La URL pública no está sirviendo el dashboard Wellix del release actual'
+                }
+                $publicConfig = Invoke-WebRequest -Uri "$(publicUrl)configuracion/?deployment=$(Build.BuildId)" -Headers @{ 'Cache-Control' = 'no-cache'; 'Pragma' = 'no-cache' } -UseBasicParsing -TimeoutSec 15
+                if (!$publicConfig.Content.Contains('/Wellix/configuracion/assets/')) {
+                  throw 'La URL pública de Configuración no está sirviendo el build React del release actual'
+                }
                 Write-Host "Despliegue correcto: $release"
               }
               catch {
@@ -240,6 +308,10 @@ stages:
                   Write-Host "Rollback OK: $previous"
                 } elseif ($switched) {
                   Write-Warning 'Primer despliegue: no existe release anterior para rollback'
+                }
+                if ($publicMappingChanged) {
+                  Set-PublicIISMapping $publicMapping $previousPublicPath
+                  Write-Host "Ruta IIS pública restaurada: $previousPublicPath"
                 }
                 throw "Deploy fallido: $reason"
               }
