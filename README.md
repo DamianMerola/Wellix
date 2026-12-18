@@ -60,11 +60,11 @@ npm run dev
 
 ## Integración en Wellix
 
-En producción, la ruta raíz `/` abre el dashboard de Wellix en `/Wellix/`.
-La opción **Configuración**, debajo de **Reglas** en el menú del dashboard,
-abre el ABM de Variables y Reglas dentro de Wellix. La aplicación React sigue
-publicada en la raíz del sitio; su pantalla de configuración está en
-`/configuracion/`.
+En producción, `/Wellix/` muestra el dashboard de telemetría. La opción
+**Configuración**, debajo de **Reglas**, abre los ABM de Variables y Reglas
+dentro del mismo dashboard. El React se publica en
+`/Wellix/configuracion/`; el dashboard conserva su API en `/Wellix/api` y la
+configuración usa `/Wellix/api-config`.
 
 ## Prueba MVP desde otra PC
 
