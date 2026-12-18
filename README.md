@@ -58,6 +58,14 @@ npm run dev
 - ABM: http://localhost:5173
 - Documentación de la API: http://localhost:8000/docs
 
+## Integración en Wellix
+
+En producción, la ruta raíz `/` abre el dashboard de Wellix en `/Wellix/`.
+La opción **Configuración**, debajo de **Reglas** en el menú del dashboard,
+abre el ABM de Variables y Reglas dentro de Wellix. La aplicación React sigue
+publicada en la raíz del sitio; su pantalla de configuración está en
+`/configuracion/`.
+
 ## Prueba MVP desde otra PC
 
 Para que otro usuario pruebe Wellix desde la misma red local:

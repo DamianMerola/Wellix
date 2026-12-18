@@ -1,10 +1,15 @@
-import { NavLink, Route, Routes } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import Home from "./pages/Home.jsx";
 import Reglas from "./pages/Reglas.jsx";
 import Variables from "./pages/Variables.jsx";
 
 export default function App() {
+  const { pathname } = useLocation();
+  if (pathname === "/" && !import.meta.env.DEV) {
+    return <Navigate to="/Wellix/" replace />;
+  }
+
   return (
     <div className="layout">
       <aside className="sidebar">
@@ -16,7 +21,8 @@ export default function App() {
           </div>
         </div>
         <nav>
-          <NavLink to="/" end>Inicio</NavLink>
+          <a href="/Wellix/" target="_top">Volver a Wellix</a>
+          <NavLink to="/configuracion" end>Configuración</NavLink>
           <NavLink to="/variables">Variables</NavLink>
           <NavLink to="/reglas">Reglas</NavLink>
         </nav>
@@ -24,6 +30,7 @@ export default function App() {
       <main className="contenido">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/configuracion" element={<Home />} />
           <Route path="/variables" element={<Variables />} />
           <Route path="/reglas" element={<Reglas />} />
         </Routes>
