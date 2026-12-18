@@ -1,22 +1,6 @@
 # Despliegue de Wellix: de `localhost` a usuarios reales
 
-## Pipeline de producción
-
-El pipeline vigente es `azure-pipelines.yml` y despliega desde `master` en el
-servidor IIS de producción. Cada release se publica bajo
-`C:\inetpub\wellix\releases\<BuildId>` y `current` apunta al release activo.
-El paso de despliegue asocia la aplicación IIS `/Wellix` con
-`C:\inetpub\wellix\current\frontend` en el sitio que tiene el binding del host
-`wellix.grupocapsa.net`; no debe usarse la ruta del servidor de desarrollo.
-
-La validación de producción debe comprobar las mismas rutas que usan los
-usuarios: `/Wellix/`, `/Wellix/configuracion/` y
-`/Wellix/api-config/health`. El pipeline debe hacer rollback si alguna falla.
-
-El ABM (Variables, Reglas, Condiciones y Acciones) está publicado en `develop`.
-La publicación de producción se ejecuta desde `master` con el pipeline indicado
-arriba; `docs/Despliegue_Damian.md` contiene instrucciones manuales históricas y
-no sustituye ese flujo.
+Estado a 02/12/2026: el ABM (Variables, Reglas, Condiciones y Acciones) funciona, está probado y fue publicado en `develop`. El despliegue en un servidor Windows queda a cargo de Damian siguiendo `docs/Despliegue_Damian.md`.
 
 ## Criterio de salida
 

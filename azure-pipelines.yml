@@ -26,15 +26,6 @@ variables:
 - name: healthUrl
   value: 'http://127.0.0.1:8000/health'
 
-- name: publicHost
-  value: 'wellix.grupocapsa.net'
-
-- name: publicUrl
-  value: 'https://wellix.grupocapsa.net/Wellix/'
-
-- name: publicApplicationName
-  value: 'Wellix'
-
 stages:
 - stage: Build
   jobs:
@@ -166,8 +157,6 @@ stages:
               $current = Join-Path $root 'current'
               $previous = $null
               $switched = $false
-              $publicMappingChanged = $false
-              $publicApplicationCreated = $false
               $service = '$(serviceName)'
               $health = '$(healthUrl)'
 
@@ -190,70 +179,6 @@ stages:
                   } catch { Start-Sleep -Seconds 5 }
                 }
                 throw "Health check fallo: $url"
-              }
-              function Find-PublicIISSite([string]$hostName) {
-                Import-Module WebAdministration -ErrorAction Stop
-                $sites = @(Get-Website | Where-Object {
-                  $site = $_
-                  if ($site.State -ne 'Started') {
-                    $false
-                  } else {
-                    $bindings = @(Get-WebBinding -Name $site.Name -HostHeader $hostName)
-                    $bindings.Count -gt 0
-                  }
-                })
-                if ($sites.Count -ne 1) {
-                  throw "Se esperaba un sitio IIS iniciado para $hostName; encontrados: $($sites.Count)"
-                }
-                return $sites[0]
-              }
-              function Get-WellixIISMapping([string]$siteName, [string]$applicationName) {
-                $applications = @(Get-WebApplication -Site $siteName -Name $applicationName)
-                if ($applications.Count -gt 1) {
-                  throw "Hay más de una aplicación IIS $applicationName en el sitio $siteName"
-                }
-                if ($applications.Count -eq 1) {
-                  return [pscustomobject]@{
-                    Type = 'Application'
-                    PhysicalPath = $applications[0].PhysicalPath
-                  }
-                }
-
-                $directories = @(Get-WebVirtualDirectory -Site $siteName -Application '/' -Name $applicationName)
-                if ($directories.Count -gt 1) {
-                  throw "Hay más de un directorio virtual IIS $applicationName en el sitio $siteName"
-                }
-                if ($directories.Count -eq 1) {
-                  return [pscustomobject]@{
-                    Type = 'VirtualDirectory'
-                    PhysicalPath = $directories[0].PhysicalPath
-                  }
-                }
-                return $null
-              }
-              function Set-WellixIISMapping([string]$siteName, [string]$applicationName, [string]$mappingType, [string]$physicalPath) {
-                $siteFilter = "/system.applicationHost/sites/site[@name=`"$siteName`"]"
-                if ([string]::IsNullOrEmpty($mappingType)) {
-                  $rootAppFilter = "$siteFilter/application[@path='/']"
-                  $pool = (Get-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $rootAppFilter -Name 'applicationPool' -ErrorAction Stop).Value
-                  if ([string]::IsNullOrWhiteSpace([string]$pool)) {
-                    throw "No se pudo determinar el application pool del sitio $siteName"
-                  }
-                  New-WebApplication -Site $siteName -Name $applicationName -PhysicalPath $physicalPath -ApplicationPool $pool -Force -ErrorAction Stop | Out-Null
-                  return
-                }
-
-                if ($mappingType -eq 'Application') {
-                  $applicationPath = "/$applicationName"
-                  $virtualDirectoryPath = '/'
-                } elseif ($mappingType -eq 'VirtualDirectory') {
-                  $applicationPath = '/'
-                  $virtualDirectoryPath = "/$applicationName"
-                } else {
-                  throw "Tipo de mapeo IIS no reconocido: $mappingType"
-                }
-                $filter = "$siteFilter/application[@path=`"$applicationPath`"]/virtualDirectory[@path=`"$virtualDirectoryPath`"]"
-                Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter $filter -Name 'physicalPath' -Value $physicalPath -ErrorAction Stop | Out-Null
               }
 
               if (!(Test-Path "$src\frontend\index.html")) { throw 'Falta dashboard Wellix' }
@@ -283,14 +208,6 @@ stages:
                 if ($previous -is [array]) { $previous = $previous[0] }
                 if (-not (Test-Path $previous)) { throw 'Release anterior no disponible' }
               }
-              $publicSite = Find-PublicIISSite '$(publicHost)'
-              $publicMapping = Get-WellixIISMapping $publicSite.Name '$(publicApplicationName)'
-              $previousPublicPath = $null
-              $publicMappingType = $null
-              if ($publicMapping) {
-                $previousPublicPath = $publicMapping.PhysicalPath
-                $publicMappingType = $publicMapping.Type
-              }
 
               try {
                 if ($previous) {
@@ -308,27 +225,6 @@ stages:
                 if ($config.StatusCode -ne 200) { throw 'Configuración IIS no responde 200' }
                 $proxy = Invoke-WebRequest 'http://127.0.0.1:8080/api-config/health' -UseBasicParsing -TimeoutSec 10
                 if ($proxy.StatusCode -ne 200) { throw 'Proxy de configuración IIS no responde 200' }
-                if ($publicMapping) {
-                  $publicMappingChanged = $true
-                }
-                Set-WellixIISMapping $publicSite.Name '$(publicApplicationName)' $publicMappingType $currentFrontend
-                if (-not $publicMapping) {
-                  $publicApplicationCreated = $true
-                }
-                $activePublicMapping = Get-WellixIISMapping $publicSite.Name '$(publicApplicationName)'
-                if (!$activePublicMapping -or $activePublicMapping.PhysicalPath -ine $currentFrontend) {
-                  throw "IIS no apunta /Wellix al frontend del release actual"
-                }
-                $publicRoot = Invoke-WebRequest -Uri "$(publicUrl)?deployment=$(Build.BuildId)" -Headers @{ 'Cache-Control' = 'no-cache'; 'Pragma' = 'no-cache' } -UseBasicParsing -TimeoutSec 15
-                if (!$publicRoot.Content.Contains('<title>Wellix | Alertas de pozos</title>')) {
-                  throw 'La URL pública /Wellix no está sirviendo el dashboard Wellix'
-                }
-                $publicConfig = Invoke-WebRequest -Uri "$(publicUrl)configuracion/?deployment=$(Build.BuildId)" -Headers @{ 'Cache-Control' = 'no-cache'; 'Pragma' = 'no-cache' } -UseBasicParsing -TimeoutSec 15
-                if (!$publicConfig.Content.Contains('/Wellix/configuracion/assets/')) {
-                  throw 'La URL pública /Wellix/configuracion no está sirviendo el build React esperado'
-                }
-                $publicProxy = Invoke-WebRequest -Uri "$(publicUrl)api-config/health" -UseBasicParsing -TimeoutSec 15
-                if ($publicProxy.StatusCode -ne 200) { throw 'El proxy público de Configuración no responde 200' }
                 Write-Host "Despliegue correcto: $release"
               }
               catch {
@@ -344,13 +240,6 @@ stages:
                   Write-Host "Rollback OK: $previous"
                 } elseif ($switched) {
                   Write-Warning 'Primer despliegue: no existe release anterior para rollback'
-                }
-                if ($publicApplicationCreated) {
-                  Remove-WebApplication -Site $publicSite.Name -Name '$(publicApplicationName)' -ErrorAction Stop
-                  Write-Host 'Aplicación IIS /Wellix retirada durante rollback'
-                } elseif ($publicMappingChanged) {
-                  Set-WellixIISMapping $publicSite.Name '$(publicApplicationName)' $publicMappingType $previousPublicPath
-                  Write-Host "Ruta IIS /Wellix restaurada: $previousPublicPath"
                 }
                 throw "Deploy fallido: $reason"
               }
