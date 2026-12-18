@@ -910,6 +910,8 @@ const els = {
   backToMap: document.querySelector("#back-to-well-map"),
   alertsView: document.querySelector("#alerts-view"),
   wellsView: document.querySelector("#wells-view"),
+  configurationView: document.querySelector("#configuration-view"),
+  configurationFrame: document.querySelector("#configuration-frame"),
   pageTitle: document.querySelector("#page-title"),
   simulationNotice: document.querySelector("#simulation-notice"),
   selectedWellFilter: document.querySelector("#selected-well-filter"),
@@ -2032,11 +2034,19 @@ function activateTab(tab) {
   const isWells = tab === "wells";
   const isAlerts = tab === "alerts";
   const isRules = tab === "rules";
+  const isConfiguration = tab === "configuration";
   els.backToMap.hidden = !(tab === "alerts" && returnToMap);
   els.alertsView.hidden = !isAlerts;
   els.wellsView.hidden = !isWells;
   els.rulesView.hidden = !isRules;
-  els.pageTitle.textContent = isWells ? "Mapa de pozos" : isRules ? "Reglas" : "Alertas de pozos";
+  els.configurationView.hidden = !isConfiguration;
+  els.pageTitle.textContent = isWells
+    ? "Mapa de pozos"
+    : isRules
+      ? "Reglas"
+      : isConfiguration
+        ? "Configuración"
+        : "Alertas de pozos";
   document.querySelectorAll("[data-app-tab]").forEach((link) => {
     const active = link.dataset.appTab === tab;
     link.classList.toggle("active", active);
@@ -2046,10 +2056,16 @@ function activateTab(tab) {
   if (isRules) {
     renderRules();
     if (!rulesLoaded) loadRules();
+  } else if (isConfiguration) {
+    if (!els.configurationFrame.dataset.loaded) {
+      els.configurationFrame.src = els.configurationFrame.dataset.src;
+      els.configurationFrame.dataset.loaded = "true";
+    }
   } else render();
 }
 
 function render() {
+  if (activeTab === "configuration") return;
   if (activeTab === "wells") {
     renderWellMap();
     renderAlertList(filteredAlerts());

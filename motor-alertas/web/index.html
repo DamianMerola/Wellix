@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Wellix | Alertas de pozos</title>
-    <link rel="stylesheet" href="styles.css?v=71">
+    <link rel="stylesheet" href="styles.css?v=72">
   </head>
   <body>
     <div class="app-shell">
@@ -29,6 +29,10 @@
           <a class="nav-link" href="#rules-view" data-app-tab="rules">
             <span class="nav-dot"></span>
             Reglas
+          </a>
+          <a class="nav-link" href="#configuration-view" data-app-tab="configuration">
+            <span class="nav-dot"></span>
+            Configuración
           </a>
           <a class="nav-link" href="#" hidden>
             <span class="nav-dot"></span>
@@ -376,10 +380,19 @@
             </div>
           </section>
         </section>
+
+        <section id="configuration-view" class="app-view" hidden aria-label="Configuración">
+          <iframe
+            id="configuration-frame"
+            class="configuration-frame"
+            title="Configuración de variables y reglas"
+            data-src="/configuracion/"
+          ></iframe>
+        </section>
       </main>
     </div>
 
     <div id="live-region" class="sr-only" aria-live="polite"></div>
-    <script src="app.js?v=83"></script>
+    <script src="app.js?v=84"></script>
   </body>
 </html>
