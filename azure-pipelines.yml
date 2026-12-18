@@ -38,6 +38,8 @@ stages:
     - powershell: |
         $ErrorActionPreference = 'Stop'
         Set-Location '$(Build.SourcesDirectory)\frontend'
+        $env:VITE_BASE_PATH = '/Wellix/configuracion/'
+        $env:VITE_API_URL = '/Wellix/api-config'
         npm ci
         if ($LASTEXITCODE -ne 0) { throw 'npm ci fallo' }
         npm run build
@@ -48,10 +50,14 @@ stages:
         $ErrorActionPreference = "Stop"
         $source = "$(Build.SourcesDirectory)"
         $dest = "$(Build.ArtifactStagingDirectory)\package"
-        New-Item -ItemType Directory -Force -Path "$dest\frontend", "$dest\backend" | Out-Null
-        Write-Host "Copiando frontend React"
-        Copy-Item "$source\frontend\dist\*" "$dest\frontend" -Recurse -Force
+        New-Item -ItemType Directory -Force -Path "$dest\frontend\configuracion", "$dest\backend" | Out-Null
+        Write-Host "Copiando dashboard Wellix"
+        Copy-Item "$source\motor-alertas\web\*" "$dest\frontend" -Recurse -Force
+        Write-Host "Copiando ABM React bajo Configuración"
+        Copy-Item "$source\frontend\dist\*" "$dest\frontend\configuracion" -Recurse -Force
         Copy-Item "$source\deploy\web.config" "$dest\frontend\web.config" -Force
+        if (!(Test-Path "$dest\frontend\index.html")) { throw "No existe index.html del dashboard" }
+        if (!(Test-Path "$dest\frontend\configuracion\index.html")) { throw "No existe index.html de Configuración" }
         Write-Host "Copiando backend FastAPI"
         & robocopy "$source\backend" "$dest\backend" /E /XD .venv __pycache__ .pytest_cache .git /XF .env *.pyc
         $robocopyExitCode = $LASTEXITCODE
@@ -175,7 +181,8 @@ stages:
                 throw "Health check fallo: $url"
               }
 
-              if (!(Test-Path "$src\frontend\index.html")) { throw 'Falta frontend' }
+              if (!(Test-Path "$src\frontend\index.html")) { throw 'Falta dashboard Wellix' }
+              if (!(Test-Path "$src\frontend\configuracion\index.html")) { throw 'Falta frontend de Configuración' }
               if (!(Test-Path "$src\backend\requirements.txt")) { throw 'Falta requirements.txt' }
               if (!(Test-Path "$src\backend\app\main.py")) { throw 'Falta app/main.py' }
               New-Item -ItemType Directory -Force -Path (Join-Path $root 'releases') | Out-Null
@@ -214,8 +221,10 @@ stages:
                 Assert-Healthy $health
                 $front = Invoke-WebRequest 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 10
                 if ($front.StatusCode -ne 200) { throw 'Frontend IIS no responde 200' }
-                $proxy = Invoke-WebRequest 'http://127.0.0.1:8080/health' -UseBasicParsing -TimeoutSec 10
-                if ($proxy.StatusCode -ne 200) { throw 'Proxy IIS no responde 200' }
+                $config = Invoke-WebRequest 'http://127.0.0.1:8080/configuracion/' -UseBasicParsing -TimeoutSec 10
+                if ($config.StatusCode -ne 200) { throw 'Configuración IIS no responde 200' }
+                $proxy = Invoke-WebRequest 'http://127.0.0.1:8080/api-config/health' -UseBasicParsing -TimeoutSec 10
+                if ($proxy.StatusCode -ne 200) { throw 'Proxy de configuración IIS no responde 200' }
                 Write-Host "Despliegue correcto: $release"
               }
               catch {
@@ -234,4 +243,4 @@ stages:
                 }
                 throw "Deploy fallido: $reason"
               }
-            displayName: 'Deploy versionado y rollback de React + FastAPI'
+            displayName: 'Deploy versionado del dashboard Wellix y Configuración'

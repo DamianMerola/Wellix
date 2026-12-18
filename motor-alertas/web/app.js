@@ -191,8 +191,12 @@ mockAlerts.forEach((alert) => {
   alert.pozoId = alert.well.uwi;
 });
 
-const API_BASE = "api";
 const WELLIX_ASSET_BASE = new URL(".", document.currentScript.src);
+const API_BASE = (
+  window.WELLIX_API_URL
+  || window.VITE_API_URL
+  || new URL("api", WELLIX_ASSET_BASE).pathname
+).replace(/\/+$/, "");
 const emailAlertParams = new URLSearchParams(window.location.search);
 const emailAlertId = emailAlertParams.get("alerta");
 const emailAlertDate = emailAlertParams.get("fecha");
@@ -206,6 +210,7 @@ let wellMapViewBox = { ...WELL_MAP_VIEWBOX };
 let wellMapDrag = null;
 let selectedId = emailAlertId;
 let selectedWellId = null;
+let wellSummaryRequestId = 0;
 let activeTab = "wells";
 let returnToMap = false;
 let catalogRules = [];
@@ -215,11 +220,12 @@ let rulesError = null;
 let systemFilter = "TODOS";
 let severityFilter = "TODAS";
 let stateFilter = "TODOS";
-let showCommunicationAlerts = false;
+let showCommunicationAlerts = true;
 let pumpTypeFilter = "";
 let yacimientoFilter = "TODOS";
 let chartExpanded = false;
 const MAX_TELEMETRY_PERIOD_HOURS = 30 * 24;
+const TELEMETRY_PREFETCH_CONCURRENCY = 3;
 let telemetryPeriodHours = 24;
 let pampaWells = [];
 const telemetryCache = new Map();
@@ -255,6 +261,13 @@ function fmtTime(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function fmtDate(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 function formatApiTimestamp(date) {
@@ -596,6 +609,7 @@ async function loadAlerts() {
     updateTypeFilter();
     if (!alerts.some((alert) => alert.id === selectedId)) selectedId = alerts[0] ? alerts[0].id : null;
     if (activeTab === "wells") renderWellMap();
+    void prefetchAlertTelemetry(alerts);
   }).catch((error) => {
     console.warn("No se pudieron cargar las alertas; se usaran los datos de ejemplo.", error);
     alerts = mockAlerts;
@@ -625,11 +639,10 @@ async function loadAlerts() {
         showCommunicationAlerts = true;
         els.showCommunicationAlerts.checked = true;
       }
-      selectedId = emailAlert.id;
-      activateTab("alerts");
+      selectWellOnAlerts(emailAlert.pozoId, emailAlert.id);
       return;
     }
-    els.liveRegion.textContent = "No se encontró la alerta solicitada para el período indicado.";
+    els.liveRegion.textContent = "No se encontró la alerta del enlace en el período consultado.";
   }
   render();
 }
@@ -809,40 +822,41 @@ async function ensureTelemetry(alert) {
     return;
   }
   let request = telemetryRequests.get(key);
-  if (!request) {
-    if (alert.system === "PCP" && alert.rule === "R14") {
-      const detection = new Date(alert.telemetrySnapshotTime || alert.eventTime);
-      if (Number.isNaN(detection.getTime())) throw new Error("La alerta no tiene una fecha de detección válida.");
-      const variableIds = [...new Set((alert.telemetryEvidence || [])
-        .map((item) => item.idVariable)
-        .filter(Boolean))];
-      if (!variableIds.length) variableIds.push("V02", "V01");
-      const params = new URLSearchParams({
-        modo: "actual",
-        rango: "30d",
-        variables: variableIds.join(",")
-      });
-      request = fetchJson(`${API_BASE}/alertas/${encodeURIComponent(alert.id)}/telemetria?${params}`)
-        .then((payload) => ({ ...buildTelemetry(payload), window: alert.eventWindow || null }));
-    } else {
-      const params = new URLSearchParams({ modo: "actual", rango: "30d" });
-      if (alert.system === "PCP" && alert.rule === "R06") {
-        params.set("variables", "V03,V02,V01");
-      }
-      request = fetchJson(`${API_BASE}/alertas/${encodeURIComponent(alert.id)}/telemetria?${params}`)
-        .then((payload) => ({ ...buildTelemetry(payload), window: alert.eventWindow || null }));
-    }
-    telemetryRequests.set(key, request);
-  }
   try {
+    if (!request) {
+      if (alert.system === "PCP" && alert.rule === "R14") {
+        const detection = new Date(alert.telemetrySnapshotTime || alert.eventTime);
+        if (Number.isNaN(detection.getTime())) throw new Error("La alerta no tiene una fecha de detección válida.");
+        const variableIds = [...new Set((alert.telemetryEvidence || [])
+          .map((item) => item.idVariable)
+          .filter(Boolean))];
+        if (!variableIds.length) variableIds.push("V02", "V01");
+        const params = new URLSearchParams({
+          modo: "actual",
+          rango: "30d",
+          variables: variableIds.join(",")
+        });
+        request = fetchJson(`${API_BASE}/alertas/${encodeURIComponent(alert.id)}/telemetria?${params}`)
+          .then((payload) => ({ ...buildTelemetry(payload), window: alert.eventWindow || null }));
+      } else {
+        const params = new URLSearchParams({ modo: "actual", rango: "30d" });
+        if (alert.system === "PCP" && alert.rule === "R06") {
+          params.set("variables", "V03,V02,V01");
+        }
+        request = fetchJson(`${API_BASE}/alertas/${encodeURIComponent(alert.id)}/telemetria?${params}`)
+          .then((payload) => ({ ...buildTelemetry(payload), window: alert.eventWindow || null }));
+      }
+      telemetryRequests.set(key, request);
+    }
     const telemetry = telemetryWithAlertThresholds(await request, alert);
     const hasSamples = Object.values(telemetry.series)
       .some((series) => series.some((value) => num(value) !== null));
     telemetryCache.set(key, hasSamples ? telemetry : telemetryWithAlertEvidence(telemetry, alert));
   } catch (error) {
-    telemetryCache.set(key, null);
+    telemetryCache.delete(key);
+    console.warn(`No se pudo cargar la telemetría de la alerta ${alert.id}.`, error);
   } finally {
-    if (telemetryRequests.get(key) === request) telemetryRequests.delete(key);
+    if (request && telemetryRequests.get(key) === request) telemetryRequests.delete(key);
   }
   alert.telemetry = telemetryCache.get(key);
   if (alert.id === selectedId) {
@@ -850,6 +864,33 @@ async function ensureTelemetry(alert) {
     renderSelected(alert);
     renderChart(alert);
   }
+}
+
+async function prefetchAlertTelemetry(alertsToPrefetch) {
+  const pendingAlerts = [];
+  const seen = new Set();
+  for (const alert of alertsToPrefetch) {
+    if (!alert?.fromApi) continue;
+    const key = telemetryCacheKey(alert.id);
+    if (seen.has(key) || telemetryCache.has(key) || telemetryRequests.has(key)) continue;
+    seen.add(key);
+    pendingAlerts.push(alert);
+  }
+
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < pendingAlerts.length) {
+      const alert = pendingAlerts[nextIndex];
+      nextIndex += 1;
+      try {
+        await ensureTelemetry(alert);
+      } catch (error) {
+        console.warn(`No se pudo precargar la telemetría de la alerta ${alert.id}.`, error);
+      }
+    }
+  };
+  const workerCount = Math.min(TELEMETRY_PREFETCH_CONCURRENCY, pendingAlerts.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
 }
 
 async function changeState(state) {
@@ -910,9 +951,10 @@ const els = {
   backToMap: document.querySelector("#back-to-well-map"),
   alertsView: document.querySelector("#alerts-view"),
   wellsView: document.querySelector("#wells-view"),
+  aibView: document.querySelector("#aib-view"),
+  pageTitle: document.querySelector("#page-title"),
   configurationView: document.querySelector("#configuration-view"),
   configurationFrame: document.querySelector("#configuration-frame"),
-  pageTitle: document.querySelector("#page-title"),
   simulationNotice: document.querySelector("#simulation-notice"),
   selectedWellFilter: document.querySelector("#selected-well-filter"),
   selectedWellFilterLabel: document.querySelector("#selected-well-filter-label"),
@@ -941,6 +983,9 @@ const els = {
   wellGross: document.querySelector("#well-gross"),
   wellNet: document.querySelector("#well-net"),
   wellDetails: document.querySelector("#well-details"),
+  wellDatabricksDetails: document.querySelector("#well-databricks-details"),
+  wellDatabricksStatus: document.querySelector("#well-databricks-status"),
+  wellDatabricksContent: document.querySelector("#well-databricks-content"),
   rulesView: document.querySelector("#rules-view"),
   rulesCount: document.querySelector("#rules-count"),
   rulesStatus: document.querySelector("#rules-status"),
@@ -1243,7 +1288,106 @@ function renderSelected(alert) {
     .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`)
     .join("");
 
+  const wellId = String(alert.pozoId || "");
+  if (els.wellDatabricksDetails.dataset.pozoId !== wellId) {
+    wellSummaryRequestId += 1;
+    els.wellDatabricksDetails.dataset.pozoId = wellId;
+    els.wellDatabricksDetails.dataset.summaryState = "idle";
+    els.wellDatabricksDetails.open = false;
+    els.wellDatabricksStatus.textContent = "";
+    els.wellDatabricksContent.replaceChildren();
+  }
+  els.wellDatabricksDetails.hidden = !alert.fromApi || !wellId;
+  if (!els.wellDatabricksDetails.hidden
+    && els.wellDatabricksDetails.dataset.summaryState === "idle") {
+    void loadWellDatabricksSummary();
+  }
+
   els.liveRegion.textContent = `Alerta seleccionada ${alert.id}, pozo ${alert.well.name}`;
+}
+
+function renderWellDatabricksSummary(data) {
+  const pozo = data.pozo || {};
+  const controles = Array.isArray(data.controles) ? data.controles : [];
+  const operaciones = Array.isArray(data.operaciones_recientes) ? data.operaciones_recientes : [];
+  const caudal = (value) => {
+    const number = num(value);
+    return number === null ? "—" : `${fmtNum(number, 1)} m3/d`;
+  };
+  const controlRows = controles.map((control) => `
+    <tr>
+      <td>${escapeHtml(fmtTime(control.fecha_control))}</td>
+      <td>${escapeHtml(caudal(control.neta_m3_d))}</td>
+      <td>${escapeHtml(caudal(control.bruta_m3_d))}</td>
+    </tr>
+  `).join("");
+  const controlsMarkup = controlRows
+    ? `
+      <div class="well-summary-table-wrap">
+        <table class="well-summary-table">
+          <thead><tr><th>Fecha del control</th><th>Neta</th><th>Bruta</th></tr></thead>
+          <tbody>${controlRows}</tbody>
+        </table>
+      </div>
+    `
+    : '<p class="well-summary-empty">No hay controles registrados.</p>';
+  const operationsMarkup = operaciones.length
+    ? operaciones.map((operation) => {
+      const description = [operation.evento, operation.objetivo, operation.motivo]
+        .filter(Boolean)
+        .join(" · ");
+      return `
+        <article class="well-summary-operation">
+          <div class="well-summary-operation-head">
+            <strong>${escapeHtml(operation.tipo || "Operación")}</strong>
+            <time>${escapeHtml(fmtDate(operation.fecha_inicio))}</time>
+          </div>
+          <span>${escapeHtml(operation.estado || "Estado no informado")}</span>
+          ${description ? `<p>${escapeHtml(description)}</p>` : ""}
+          ${operation.observaciones ? `<p class="well-summary-observation">${escapeHtml(operation.observaciones)}</p>` : ""}
+        </article>
+      `;
+    }).join("")
+    : '<p class="well-summary-empty">No hay operaciones o intervenciones registradas.</p>';
+
+  els.wellDatabricksContent.innerHTML = `
+    <section class="well-summary-section">
+      <h3>Estado actual</h3>
+      <p class="well-summary-state"><strong>${escapeHtml(pozo.estado || "Sin estado")}</strong>
+        ${pozo.motivo_estado ? ` · ${escapeHtml(pozo.motivo_estado)}` : ""}
+      </p>
+    </section>
+    <section class="well-summary-section">
+      <h3>Controles reales</h3>
+      ${controlsMarkup}
+    </section>
+    <section class="well-summary-section">
+      <h3>Operaciones e intervenciones recientes</h3>
+      <div class="well-summary-operations">${operationsMarkup}</div>
+    </section>
+  `;
+}
+
+async function loadWellDatabricksSummary() {
+  const wellId = els.wellDatabricksDetails.dataset.pozoId;
+  if (!wellId) return;
+  const summaryState = els.wellDatabricksDetails.dataset.summaryState;
+  if (summaryState === "loading" || summaryState === "loaded") return;
+  const requestId = ++wellSummaryRequestId;
+  els.wellDatabricksDetails.dataset.summaryState = "loading";
+  els.wellDatabricksStatus.textContent = "Consultando Databricks...";
+  els.wellDatabricksContent.replaceChildren();
+  try {
+    const data = await fetchJson(`${API_BASE}/pozos/${encodeURIComponent(wellId)}/resumen`);
+    if (requestId !== wellSummaryRequestId || els.wellDatabricksDetails.dataset.pozoId !== wellId) return;
+    renderWellDatabricksSummary(data);
+    els.wellDatabricksDetails.dataset.summaryState = "loaded";
+    els.wellDatabricksStatus.textContent = "Datos actualizados desde Databricks.";
+  } catch (error) {
+    if (requestId !== wellSummaryRequestId || els.wellDatabricksDetails.dataset.pozoId !== wellId) return;
+    els.wellDatabricksDetails.dataset.summaryState = "error";
+    els.wellDatabricksStatus.textContent = `No se pudieron consultar los datos: ${error.message}`;
+  }
 }
 
 function renderChart(alert) {
@@ -1586,7 +1730,7 @@ function renderChart(alert) {
       return `
         ${activeKeys.map((key) => `<line x1="${tickX}" y1="${axes[key].top}" x2="${tickX}" y2="${axes[key].bottom}" class="time-grid"></line>`).join("")}
         <line x1="${tickX}" y1="${height - margin.bottom}" x2="${tickX}" y2="${height - margin.bottom + 5}" class="axis"></line>
-        ${timeLabelIndexes.has(index) ? `<text x="${tickX}" y="${height - 12}" text-anchor="${anchor}" fill="currentColor" font-size="12">${fmtChartHour(tick, timeSpan > 24 * 60 * 60 * 1000)}</text>` : ""}
+        ${timeLabelIndexes.has(index) ? `<text x="${tickX}" y="15" text-anchor="${anchor}" fill="currentColor" font-size="10">${fmtChartHour(tick, timeSpan > 24 * 60 * 60 * 1000)}</text>` : ""}
       `;
     }).join("") : ""}
     <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" class="axis"></line>
@@ -1597,7 +1741,7 @@ function renderChart(alert) {
     ${detectionMarker}
     ${!times ? `<text x="${margin.left}" y="${height - 12}" fill="currentColor" font-size="11">${leftLabel}</text>
     <text x="${width - margin.right}" y="${height - 12}" text-anchor="end" fill="currentColor" font-size="11">${rightLabel}</text>` : ""}
-    ${tel.snapshotOnly || !hasVisibleEventWindow ? "" : `<text x="${width - margin.right - 8}" y="${margin.top - 7}" text-anchor="end" fill="currentColor" font-size="11">ventana alerta</text>`}
+    ${tel.snapshotOnly || !hasVisibleEventWindow ? "" : `<text x="${width - margin.right - 8}" y="${height - 8}" text-anchor="end" fill="currentColor" font-size="10">ventana alerta</text>`}
     <line id="chart-hover-line" x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${height - margin.bottom}" class="hover-line" hidden></line>
     <circle id="chart-hover-a" r="5" class="hover-dot series-a" hidden></circle>
     <circle id="chart-hover-b" r="5" class="hover-dot series-b" hidden></circle>
@@ -2033,39 +2177,49 @@ function activateTab(tab) {
   activeTab = tab;
   const isWells = tab === "wells";
   const isAlerts = tab === "alerts";
+  const isAib = tab === "aib";
   const isRules = tab === "rules";
   const isConfiguration = tab === "configuration";
   els.backToMap.hidden = !(tab === "alerts" && returnToMap);
   els.alertsView.hidden = !isAlerts;
   els.wellsView.hidden = !isWells;
+  els.aibView.hidden = !isAib;
   els.rulesView.hidden = !isRules;
   els.configurationView.hidden = !isConfiguration;
   els.pageTitle.textContent = isWells
     ? "Mapa de pozos"
-    : isRules
-      ? "Reglas"
-      : isConfiguration
-        ? "Configuración"
-        : "Alertas de pozos";
+    : isAib
+      ? "Bombas AIB"
+      : isRules
+        ? "Reglas"
+        : isConfiguration
+          ? "Configuración"
+          : "Alertas de pozos";
   document.querySelectorAll("[data-app-tab]").forEach((link) => {
     const active = link.dataset.appTab === tab;
     link.classList.toggle("active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (isRules) {
-    renderRules();
-    if (!rulesLoaded) loadRules();
-  } else if (isConfiguration) {
+  if (isAib) {
+    window.WellixAib.activate();
+    return;
+  }
+  if (isConfiguration) {
     if (!els.configurationFrame.dataset.loaded) {
       els.configurationFrame.src = els.configurationFrame.dataset.src;
       els.configurationFrame.dataset.loaded = "true";
     }
+    return;
+  }
+  if (isRules) {
+    renderRules();
+    if (!rulesLoaded) loadRules();
   } else render();
 }
 
 function render() {
-  if (activeTab === "configuration") return;
+  if (activeTab === "aib" || activeTab === "configuration") return;
   if (activeTab === "wells") {
     renderWellMap();
     renderAlertList(filteredAlerts());
@@ -2167,6 +2321,10 @@ document.querySelectorAll("[data-app-tab]").forEach((link) => {
 els.backToMap.addEventListener("click", () => {
   returnToMap = false;
   activateTab("wells");
+});
+
+els.wellDatabricksDetails.addEventListener("toggle", () => {
+  if (els.wellDatabricksDetails.open) loadWellDatabricksSummary();
 });
 
 els.pumpTypeFilter.addEventListener("change", resetWellMapZoom);
@@ -2309,8 +2467,8 @@ els.clearFilters.addEventListener("click", () => {
   systemFilter = "TODOS";
   severityFilter = "TODAS";
   stateFilter = "TODOS";
-  showCommunicationAlerts = false;
-  els.showCommunicationAlerts.checked = false;
+  showCommunicationAlerts = true;
+  els.showCommunicationAlerts.checked = true;
   renderSidebarAlertList();
   renderWellMap();
   selectedWellId = null;

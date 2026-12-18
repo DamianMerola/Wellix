@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Wellix | Alertas de pozos</title>
-    <link rel="stylesheet" href="styles.css?v=72">
+    <link rel="stylesheet" href="styles.css?v=75">
+    <link rel="stylesheet" href="aib.css?v=5">
   </head>
   <body>
     <div class="app-shell">
@@ -25,6 +26,10 @@
           <a class="nav-link" href="#alerts-view" data-app-tab="alerts">
             <span class="nav-dot"></span>
             Alertas
+          </a>
+          <a class="nav-link" href="#aib-view" data-app-tab="aib">
+            <span class="nav-dot"></span>
+            Visor RR
           </a>
           <a class="nav-link" href="#rules-view" data-app-tab="rules">
             <span class="nav-dot"></span>
@@ -53,7 +58,7 @@
             <span id="sidebar-alert-count" aria-live="polite">0</span>
           </div>
           <label class="sidebar-communication-toggle" for="show-communication-alerts">
-            <input id="show-communication-alerts" type="checkbox">
+            <input id="show-communication-alerts" type="checkbox" checked>
             <span>Mostrar alertas de sin comunicación</span>
           </label>
           <p>Período consultado</p>
@@ -155,6 +160,11 @@
                 </div>
               </section>
               <dl id="well-details" class="well-details"></dl>
+              <details id="well-databricks-details" class="well-databricks-details" hidden>
+                <summary>Ver controles e intervenciones</summary>
+                <p id="well-databricks-status" class="well-databricks-status" role="status" aria-live="polite"></p>
+                <div id="well-databricks-content"></div>
+              </details>
 
             </aside>
           </div>
@@ -251,8 +261,8 @@
               <strong id="selected-action-title">-</strong>
               <p id="selected-action-body"></p>
               <div class="segmented state-actions" aria-label="Cambiar estado de la alerta">
-                <button type="button" data-set-state="RECONOCIDA">Reconocer</button>
-                <button type="button" data-set-state="RESUELTA">Resolver</button>
+                <button type="button" data-set-state="RECONOCIDA">Revisar</button>
+                <button type="button" data-set-state="RESUELTA">Accionar</button>
                 <button type="button" data-set-state="FALSO_POSITIVO">Falso positivo</button>
               </div>
             </article>
@@ -346,11 +356,139 @@
                 Hasta
                 <input id="alert-period-to" type="datetime-local" required>
               </label>
-              <button type="submit">Consultar período</button>
+              <button type="submit">Consultar</button>
               <p id="alert-period-error" role="alert"></p>
             </form>
             <div id="alert-list" class="alert-list" role="listbox" aria-label="Alertas disponibles"></div>
           </aside>
+        </section>
+
+        <section id="aib-view" class="app-view aib-view" hidden aria-label="Panel de bombas AIB">
+          <header class="panel aib-header">
+            <div>
+              <span class="aib-overline">BOMBEO MECÁNICO</span>
+              <h2>Bombas AIB</h2>
+              <p>Filtrá por batería, elegí un pozo y revisá sus mediciones e historial.</p>
+            </div>
+            <div class="aib-header-actions">
+              <p id="aib-status" class="aib-status" role="status" aria-live="polite">Seleccioná AIB para cargar el inventario.</p>
+              <button id="aib-refresh" class="aib-refresh" type="button">Actualizar</button>
+            </div>
+          </header>
+
+          <section class="aib-summary" aria-label="Resumen del inventario AIB">
+            <article class="panel aib-summary-card">
+              <span>Pozos BME</span>
+              <strong id="aib-total-wells">—</strong>
+            </article>
+            <article class="panel aib-summary-card">
+              <span>Con dinamometría</span>
+              <strong id="aib-wells-with-data">—</strong>
+            </article>
+            <article class="panel aib-summary-card">
+              <span>Baterías</span>
+              <strong id="aib-battery-count">—</strong>
+            </article>
+            <article class="panel aib-summary-card">
+              <span>Último registro</span>
+              <strong id="aib-last-measurement">—</strong>
+            </article>
+          </section>
+
+          <section class="aib-workspace">
+            <aside class="panel aib-picker-panel aib-battery-panel" aria-label="Seleccionar batería">
+              <div class="aib-panel-heading">
+                <div>
+                  <h3>Baterías</h3>
+                  <p>Acotá la búsqueda</p>
+                </div>
+              </div>
+              <label class="aib-compact-search" for="aib-battery-search">
+                <span>Buscar batería</span>
+                <input id="aib-battery-search" type="search" placeholder="Nombre de batería" autocomplete="off">
+              </label>
+              <div id="aib-battery-list" class="aib-battery-list"></div>
+            </aside>
+
+            <section class="panel aib-picker-panel aib-wells-panel" aria-label="Seleccionar pozo">
+              <div class="aib-panel-heading">
+                <div>
+                  <h3>Pozos</h3>
+                  <p id="aib-filtered-count">Cargando inventario…</p>
+                </div>
+              </div>
+              <label class="aib-compact-search" for="aib-search">
+                <span>Buscar pozo</span>
+                <input id="aib-search" type="search" placeholder="Nombre, identificador o yacimiento" autocomplete="off">
+              </label>
+              <div id="aib-wells-list" class="aib-well-list"></div>
+              <div class="aib-pagination">
+                <span id="aib-well-page-status">—</span>
+                <div>
+                  <button id="aib-well-previous" type="button" aria-label="Pozos anteriores">‹</button>
+                  <button id="aib-well-next" type="button" aria-label="Pozos siguientes">›</button>
+                </div>
+              </div>
+            </section>
+
+            <div class="aib-detail-area">
+              <article class="panel aib-detail-panel" aria-label="Detalle de bomba AIB">
+                <div class="aib-detail-header">
+                  <div>
+                    <span class="aib-overline">POZO SELECCIONADO</span>
+                    <h2 id="aib-detail-title">Seleccioná un pozo</h2>
+                    <p id="aib-detail-subtitle">Elegí una batería o buscá por nombre para ver el detalle.</p>
+                  </div>
+                  <span id="aib-detail-state" class="aib-state-badge"></span>
+                </div>
+                <section class="aib-detail-section">
+                  <h3>Datos del pozo</h3>
+                  <dl id="aib-well-facts" class="aib-well-facts"></dl>
+                </section>
+                <section class="aib-detail-section">
+                  <h3>Estado AIB</h3>
+                  <div id="aib-aib-state" class="aib-measurement-facts aib-state-facts"></div>
+                </section>
+                <section class="aib-detail-section">
+                  <div class="aib-section-heading">
+                    <h3>Datos de medición</h3>
+                    <span>Registro seleccionado</span>
+                  </div>
+                  <div id="aib-measurement-facts" class="aib-measurement-facts"></div>
+                </section>
+              </article>
+
+              <section class="panel aib-history-panel" aria-label="Historial y tendencia">
+                <div class="aib-history-header">
+                  <div>
+                    <h3>Historial de dinamometría</h3>
+                    <p id="aib-history-status" role="status" aria-live="polite"></p>
+                  </div>
+                  <label for="aib-chart-metric">
+                    Tendencia
+                    <select id="aib-chart-metric">
+                      <option value="velocidad_gpm">Velocidad</option>
+                      <option value="carga_maxima_lbs">Carga máxima</option>
+                      <option value="carga_minima_lbs">Carga mínima</option>
+                      <option value="torque_pct">Torque</option>
+                      <option value="caudal_m3_d">Caudal</option>
+                    </select>
+                  </label>
+                </div>
+                <div id="aib-trend-chart" class="aib-trend-chart"></div>
+                <div class="aib-history-footer">
+                  <div id="aib-history-list" class="aib-history-list"></div>
+                  <div class="aib-pagination aib-history-pagination">
+                    <span id="aib-history-page-status">—</span>
+                    <div>
+                      <button id="aib-history-previous" type="button" aria-label="Mediciones anteriores">‹</button>
+                      <button id="aib-history-next" type="button" aria-label="Mediciones siguientes">›</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </section>
         </section>
 
         <section id="rules-view" class="app-view" hidden aria-label="Reglas">
@@ -386,13 +524,14 @@
             id="configuration-frame"
             class="configuration-frame"
             title="Configuración de variables y reglas"
-            data-src="/configuracion/"
+            data-src="configuracion/"
           ></iframe>
         </section>
       </main>
     </div>
 
     <div id="live-region" class="sr-only" aria-live="polite"></div>
-    <script src="app.js?v=84"></script>
+    <script src="aib.js?v=5"></script>
+    <script src="app.js?v=93"></script>
   </body>
 </html>
